@@ -56,102 +56,73 @@ class ExportPipeline:
         self._logger = logger
 
     def run(
-        self,
-        root: "str | Path",
-        ordered_files: list[str],
-        output_path: "str | Path",
-        keep_unmatched: bool = True,
-        progress: "ProgressCallback | None" = None,
+        self, root: str | Path, ordered_files: list[str], output_path: str | Path,
+        keep_unmatched: bool = True, progress: ProgressCallback | None = None,
         remove_blank_lines: bool = False,
     ) -> dict:
+        """按项目根目录下的相对路径顺序导出，返回路径、文件数、跳过和无规则清单。
+
+        keep_unmatched 控制是否保留无规则文件，remove_blank_lines 控制是否删除空行。
+        progress 在调用线程执行。读取规则失败抛出 RuleStorageError，写入失败抛出 OSError。
         """
-        执行导出流水线
-
-        Args:
-            root: 项目根目录
-            ordered_files: 有序文件相对路径列表（导出顺序即列表顺序）
-            output_path: 输出 docx 路径
-            keep_unmatched: 无匹配语言规则的文件是否原样保留（False 则跳过）
-            progress: 进度回调（在工作线程中被调用，UI 更新须自行封送）
-            remove_blank_lines: 是否移除代码中的全部空行（默认保留原始空行）
-
-        Returns:
-            结果 dict：output_path / file_count / skipped（失败列表）/
-            unmatched（无规则文件列表）
-
-        Raises:
-            OSError: 输出路径不可写（整体失败）
-        """
+        project = Path(root)
         blocks, skipped, unmatched = self._collect_blocks(
-            Path(root), ordered_files, keep_unmatched, progress)
+            project, ordered_files, keep_unmatched, progress)
         if remove_blank_lines:
-            blocks = [
-                FileBlock(block.relative_path, _drop_blank_lines(block.code))
-                for block in blocks
-            ]
-        # 处理阶段收尾（进度条满），随后进入写文档阶段（current 为空串标识）
+            blocks = [FileBlock(item.relative_path, _drop_blank_lines(item.code)) for item in blocks]
         self._report_progress(progress, "", len(ordered_files), len(ordered_files))
-        self._exporter.write(
-            output_path, Path(root).name, blocks,
-            progress=self._write_progress_hook(progress))
+        self._write_document(output_path, project.name, blocks, progress)
+        return {"output_path": str(output_path), "file_count": len(blocks),
+                "skipped": skipped, "unmatched": unmatched}
+
+    def _write_document(
+        self, output_path: str | Path, project_name: str, blocks: list[FileBlock],
+        progress: ProgressCallback | None,
+    ) -> None:
+        """写文档阶段按已收集的文件块数报告进度，current 为空串。"""
+        self._exporter.write(output_path, project_name, blocks,
+                             progress=self._write_progress_hook(progress))
         self._report_progress(progress, "", len(blocks), len(blocks))
-        return {
-            "output_path": str(output_path),
-            "file_count": len(blocks),
-            "skipped": skipped,
-            "unmatched": unmatched,
-        }
 
     def _collect_blocks(
-        self,
-        root_path: Path,
-        ordered_files: list[str],
-        keep_unmatched: bool,
-        progress: "ProgressCallback | None",
+        self, root_path: Path, ordered_files: list[str],
+        keep_unmatched: bool, progress: "ProgressCallback | None",
     ) -> tuple[list[FileBlock], list[str], list[str]]:
-        """逐文件处理并汇总文件块与失败/无规则清单"""
+        """在第一次进度通知前固定规则，避免同一文档混用编辑前后的规则。"""
+        rules = self._rule_store.snapshot()
         blocks: list[FileBlock] = []
         skipped: list[str] = []
         unmatched: list[str] = []
-        total = len(ordered_files)
         for index, relative in enumerate(ordered_files):
-            self._report_progress(progress, relative, index, total)
-            block = self._process_file(
-                root_path, relative, keep_unmatched, skipped, unmatched)
+            self._report_progress(progress, relative, index, len(ordered_files))
+            source = self._read_file(root_path, relative)
+            if source is None:
+                skipped.append(relative)
+                continue
+            rule = rules.rule_for_extension(Path(relative).suffix)
+            block = self._build_block(relative, source, rule, keep_unmatched, unmatched)
             if block is not None:
                 blocks.append(block)
         return blocks, skipped, unmatched
 
-    def _process_file(
-        self,
-        root_path: Path,
-        relative: str,
-        keep_unmatched: bool,
-        skipped: list[str],
-        unmatched: list[str],
-    ) -> "FileBlock | None":
-        """处理单文件：读取 → 解码 → 去注释/原样保留，失败记入清单"""
+    def _read_file(self, root_path: Path, relative: str) -> str | None:
+        """读取并解码相对路径对应的文件，失败返回 None 供调用方记录。"""
         try:
             raw = (root_path / relative).read_bytes()
         except OSError as exc:
             self._log_warning(f"文件读取失败已跳过: {relative}（{exc}）")
-            skipped.append(relative)
             return None
-        source = self._decode(raw, relative)
-        if source is None:
-            skipped.append(relative)
-            return None
-        return self._build_block(relative, source, keep_unmatched, unmatched)
+        return self._decode(raw, relative)
 
     def _build_block(
         self,
         relative: str,
         source: str,
+        rule: dict | None,
         keep_unmatched: bool,
         unmatched: list[str],
     ) -> "FileBlock | None":
         """按语言规则构建文件块；无规则文件按 keep_unmatched 决定去留"""
-        rule = self._rule_store.rule_for_extension(Path(relative).suffix)
         if rule is not None:
             return FileBlock(relative, self._stripper.strip(source, rule))
         unmatched.append(relative)

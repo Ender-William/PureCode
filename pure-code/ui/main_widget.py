@@ -29,6 +29,7 @@ from core.i18n import get_language_manager
 from core.interfaces import PluginServices, TaskStatus
 from utils.thread_utils import run_in_ui_thread
 
+from ..function.rule_store import RuleStorageError
 from ..service import PureCodeService
 from .file_tree_panel import FileTreePanel
 from .file_type_dialog import FileTypeDialog
@@ -185,7 +186,11 @@ class PureCodeMainWidget(QWidget):
 
     def _open_language_dialog(self) -> None:
         """打开语言设置对话框（规则读写经服务持有的 RuleStore）"""
-        dialog = LanguageDialog(self._tr, self._service.get_rule_store(), self)
+        try:
+            dialog = LanguageDialog(self._tr, self._service.get_rule_store(), self)
+        except RuleStorageError:
+            Message.error(self, self._tr("language", "storage_error"))
+            return
         dialog.exec()
 
     def _on_start_export(self) -> None:

@@ -79,6 +79,8 @@
     <text key="save_failed">保存失败</text>
     <text key="pair_error">块注释符须按「起始符 结束符」成对填写</text>
     <text key="saved">语言规则已保存</text>
+    <text key="storage_error">无法读写语言规则。请稍后重新打开语言设置，核对规则后重试。详情请查看日志。</text>
+    <text key="memory_only">存储服务不可用，规则仅在当前界面生效，关闭或重载插件后会丢失。</text>
     <text key="restored">已恢复内置默认</text>
   </group>
 </texts>

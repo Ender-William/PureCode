@@ -22,7 +22,7 @@ class PureCodeService:
 
     组合 RuleStore / ProjectScanner / ExportPipeline 为统一入口。
     框架自动注册时按候选签名 (plugin_id, data_provider) 实例化；
-    插件 UI 侧可经同名签名手动创建共享同一规则存储。
+    插件 UI 使用独立实例，按同一 UUID 读取已保存的私有规则。
     """
 
     def __init__(self, plugin_id: "str | None" = None, data_provider=None) -> None:
@@ -47,21 +47,11 @@ class PureCodeService:
         extensions: "list[str] | None" = None,
         remove_blank_lines: bool = False,
     ) -> dict:
-        """
-        扫描项目目录并按默认顺序导出代码 Word 文档（去注释）
+        """扫描 project_dir 并按默认顺序将去注释的代码写入 output_path。
 
-        Args:
-            project_dir: 项目根目录绝对路径
-            output_path: 输出 docx 文件路径
-            extensions: 限定导出的扩展名列表（None 表示全部类型）
-            remove_blank_lines: 是否移除代码中的全部空行（默认保留原始空行）
-
-        Returns:
-            结果 dict：output_path / file_count / skipped / unmatched
-
-        Raises:
-            NotADirectoryError: project_dir 无效
-            OSError: 输出路径不可写
+        extensions 限定扩展名（None 表示全部），remove_blank_lines 控制是否移除空行。
+        返回 output_path、file_count、skipped、unmatched 组成的字典。目录无效抛出
+        NotADirectoryError，规则读取失败抛出 RuleStorageError，写入失败抛出 OSError。
         """
         scan = self._scanner.scan(project_dir)
         files = scan.files
@@ -76,6 +66,9 @@ class PureCodeService:
 
         Returns:
             规则 dict 列表（字段见 function/models.py，含 builtin 标记）
+
+        Raises:
+            RuleStorageError: 无法读取已保存的语言规则
         """
         return self._rule_store.effective_rules()
 
