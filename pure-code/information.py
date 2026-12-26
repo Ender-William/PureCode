@@ -10,6 +10,11 @@ from core.interfaces import IPluginInfo
 from core.plugin.plugin_icon import PluginIcon
 from core.plugin.plugin_version import PluginVersion
 
+EXPORT_RESULT_DESCRIPTION = (
+    "导出返回 output_path、file_count、skipped、unmatched。仅检查返回计数"
+    "（含空源文件数 empty_files）、files（含 empty_kind）、estimate 和 revision"
+)
+
 
 class PureCodePluginInfo(IPluginInfo):
     """
@@ -60,7 +65,7 @@ class PureCodePluginInfo(IPluginInfo):
                 "parameters": self._export_parameters(),
                 "returns": {
                     "type": "object",
-                    "description": "导出返回 output_path、file_count、skipped、unmatched。仅检查返回计数、files、estimate 和 revision",
+                    "description": EXPORT_RESULT_DESCRIPTION,
                 },
             },
             "list_supported_languages": {

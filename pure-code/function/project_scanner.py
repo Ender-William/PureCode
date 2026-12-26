@@ -6,6 +6,7 @@ PureCode 项目目录扫描
 """
 
 import os
+import stat
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from .operation import checkpoint
 # ===== 常量 =====
 MODULE_NAME = "pure-code.project_scanner"
 NO_EXTENSION = ""
+ZERO_SIZE_PREFIX = "0:"
 
 # 扫描时默认跳过的目录名：版本控制、依赖目录与常见缓存/构建产物，
 # 避免 node_modules/.git 等噪声文件淹没文件树（软著材料只关心自有源码）
@@ -45,6 +47,11 @@ class ScanResult:
     extension_counts: dict[str, int] = field(default_factory=dict)
     recognized: set[str] = field(default_factory=set)
     stamps: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def zero_byte_paths(self) -> set[str]:
+        """复用扫描时的大小和时间戳，只标记已确认大小为零的普通文件。"""
+        return {path for path, stamp in self.stamps.items() if stamp.startswith(ZERO_SIZE_PREFIX)}
 
 
 class ProjectScanner:
@@ -127,6 +134,8 @@ class ProjectScanner:
         """仅读尺寸和最后修改时间。无法取元信息时按变化处理。"""
         try:
             meta = path.lstat()
+            if not stat.S_ISREG(meta.st_mode):
+                return ""
             return f"{meta.st_size}:{meta.st_mtime_ns}"
         except OSError as error:
             self._log_warning(f"读取文件元信息失败：{path.name}（{error}）")

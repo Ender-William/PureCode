@@ -8,7 +8,7 @@ from hashlib import sha256
 
 from .document_exporter import FileBlock
 from .layout_estimate import LineMetrics
-from .source_reader import Issue, Source
+from .source_reader import EmptyKind, Issue, Source
 
 
 class Action(StrEnum):
@@ -54,6 +54,12 @@ class Entry:
     included: bool
     choice: Choice
     rule: dict | None = field(default=None, repr=False)
+    empty_kind: EmptyKind | None = None
+
+    @property
+    def is_empty_file(self) -> bool:
+        """只有原始文件为空才归入空文件筛选，纯注释文件可恢复原文。"""
+        return self.empty_kind is not None and self.empty_kind != EmptyKind.AFTER_CLEANUP
 
     def describe(self) -> dict:
         """生成 JSON 可序列化的文件元数据，行数指候选正文。"""
@@ -62,6 +68,7 @@ class Entry:
             "before": line_count(self.source.text), "after": line_count(self.code),
             "included": self.included, "issues": [issue.value for issue in self.issues],
             "action": self.choice.action.value, "encoding_override": self.choice.encoding,
+            "empty_kind": self.empty_kind.value if self.empty_kind else None,
         }
 
 
@@ -95,6 +102,11 @@ class Manifest:
         """依原顺序构造已确认的 Word 正文块。"""
         return [FileBlock(e.path, e.code) for e in self.entries if e.included]
 
+    @cached_property
+    def empty_files(self) -> int:
+        """统计实际读取的空源文件，不包括排除项、读取失败和处理后才变空的项。"""
+        return sum(entry.is_empty_file for entry in self.entries)
+
     def summary(self) -> dict:
         """提供可读文件、实际导出、需核对及跳过计数，绝不包含原文。"""
         included = [e for e in self.entries if e.included]
@@ -107,7 +119,7 @@ class Manifest:
 
     def describe(self) -> dict:
         """自动化只暴露清单、计数和本次校验值。"""
-        return {**self.summary(), "revision": self.revision,
+        return {**self.summary(), "empty_files": self.empty_files, "revision": self.revision,
                 "files": [entry.describe() for entry in self.entries]}
 
     def result(self, output_path: str) -> dict:
