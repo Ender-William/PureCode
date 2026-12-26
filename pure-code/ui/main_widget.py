@@ -29,6 +29,7 @@ from core.i18n import get_language_manager
 from core.interfaces import PluginServices, TaskStatus
 from utils.thread_utils import run_in_ui_thread
 
+from ..function.output_guard import OutputConflictError
 from ..function.rule_store import RuleStorageError
 from ..service import PureCodeService
 from .file_tree_panel import FileTreePanel
@@ -334,11 +335,20 @@ class PureCodeMainWidget(QWidget):
 
     def _report_export_failure(self, error) -> None:
         """导出失败：日志 + 弹窗双通道告知"""
-        self._settings_panel.append_log(self._tr("task", "export_failed", error=error))
+        reason = self._output_conflict_message(str(error))
+        self._settings_panel.append_log(self._tr("task", "export_failed", error=reason or error))
         if self._logger is not None:
             self._logger.error(MODULE_NAME, f"导出任务失败: {error}")
         self._show_info(self._tr("export", "fail_title"),
-                        self._tr("export", "fail_msg", error=error))
+                        reason or self._tr("export", "fail_msg", error=error))
+
+    def _output_conflict_message(self, error: str) -> str | None:
+        """框架后台任务只传回异常文本，按服务的错误常量给出本地化操作建议。"""
+        if error == OutputConflictError.SOURCE:
+            return self._tr("export", "input_conflict")
+        if error == OutputConflictError.TARGET:
+            return self._tr("export", "unsafe_target")
+        return None
 
     def _ordered_checked_files(self) -> list[str]:
         """勾选文件按自定义顺序（若有）排列，未列入的按默认顺序追加"""

@@ -58,30 +58,7 @@ class PureCodePluginInfo(IPluginInfo):
         return {
             "export_code_document": {
                 "description": "扫描项目目录并导出代码 Word 文档（去除注释，按默认顺序）",
-                "parameters": {
-                    "project_dir": {
-                        "type": "string",
-                        "description": "项目根目录绝对路径",
-                        "required": True,
-                    },
-                    "output_path": {
-                        "type": "string",
-                        "description": "输出 docx 文件路径",
-                        "required": True,
-                    },
-                    "extensions": {
-                        "type": "array",
-                        "description": "限定导出的扩展名列表（如 [\".py\"]），缺省为全部类型",
-                        "required": False,
-                        "default": None,
-                    },
-                    "remove_blank_lines": {
-                        "type": "boolean",
-                        "description": "是否移除代码中的全部空行，缺省为保留原始空行",
-                        "required": False,
-                        "default": False,
-                    },
-                },
+                "parameters": self._export_parameters(),
                 "returns": {
                     "type": "object",
                     "description": "{output_path, file_count, skipped, unmatched}",
@@ -94,6 +71,27 @@ class PureCodePluginInfo(IPluginInfo):
                     "type": "array",
                     "description": "语言规则列表（含 name/extensions/注释符/builtin 标记）",
                 },
+            },
+        }
+
+    @staticmethod
+    def _export_parameters() -> Dict[str, Any]:
+        """说明自动化入口的参数、默认值和覆盖保护条件。"""
+        return {
+            "project_dir": {
+                "type": "string", "required": True, "description": "项目根目录绝对路径",
+            },
+            "output_path": {
+                "type": "string", "required": True,
+                "description": "输出 .docx 路径，不能与输入重合，仅可替换普通 .docx 文件",
+            },
+            "extensions": {
+                "type": "array", "required": False, "default": None,
+                "description": "小写带点的扩展名列表（如 [\".py\"]），缺省为全部类型",
+            },
+            "remove_blank_lines": {
+                "type": "boolean", "required": False, "default": False,
+                "description": "是否移除代码中的全部空行，缺省为保留原始空行",
             },
         }
 
