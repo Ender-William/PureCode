@@ -79,6 +79,8 @@
     <text key="save_failed">Save Failed</text>
     <text key="pair_error">Block comment tokens must be written as start/end pairs</text>
     <text key="saved">Language rule saved</text>
+    <text key="storage_error">Could not access language rules. Reopen Language Settings, check your rules and try again. See the logs for details.</text>
+    <text key="memory_only">Storage is unavailable. Changes apply only in this view and will be lost when the plugin closes or reloads.</text>
     <text key="restored">Restored to built-in default</text>
   </group>
 </texts>

@@ -42,7 +42,7 @@ from ..function.models import (
     FIELD_NESTED_BLOCK,
     FIELD_STRING_DELIMITERS,
 )
-from ..function.rule_store import RuleStore
+from ..function.rule_store import RuleStorageError, RuleStore
 from ..function.rule_text_codec import (
     format_block_pairs,
     format_tokens,
@@ -178,9 +178,10 @@ class LanguageDialog(Dialog):
     # ===== 列表与表单联动 =====
 
     def _reload_list(self, select_name: "str | None" = None) -> None:
-        """重建语言列表（内置/已修改标记后缀），按需恢复选中"""
+        """列表、标记和表单使用同一份规则，读取失败保留现有内容。"""
+        self._snapshot = self._store.snapshot()
         self._list.clear()
-        for rule in self._store.effective_rules():
+        for rule in self._snapshot.by_name.values():
             item = QListWidgetItem(self._display_name(rule))
             item.setData(Qt.ItemDataRole.UserRole, rule[FIELD_NAME])
             self._list.addItem(item)
@@ -191,7 +192,7 @@ class LanguageDialog(Dialog):
         """列表显示名：自定义语言直呼其名，内置语言附标记"""
         if not rule.get(FIELD_BUILTIN):
             return rule[FIELD_NAME]
-        if self._store.is_overridden(rule[FIELD_NAME]):
+        if rule[FIELD_NAME] in self._snapshot.overridden:
             return rule[FIELD_NAME] + self._tr("language", "tag_overridden")
         return rule[FIELD_NAME] + self._tr("language", "tag_builtin")
 
@@ -199,19 +200,9 @@ class LanguageDialog(Dialog):
         """列表选中变化（槽函数）：载入对应规则到表单"""
         if current is None:
             return
-        name = current.data(Qt.ItemDataRole.UserRole)
-        rule = self._find_rule(name)
-        if rule is not None:
-            self._mode = _EditorMode.EDIT_SELECTED
-            self._load_form(rule)
-            self._apply_mode()
-
-    def _find_rule(self, name: str) -> "dict | None":
-        """按名称查找生效规则"""
-        for rule in self._store.effective_rules():
-            if rule[FIELD_NAME] == name:
-                return rule
-        return None
+        self._mode = _EditorMode.EDIT_SELECTED
+        self._load_form(self._snapshot.by_name[current.data(Qt.ItemDataRole.UserRole)])
+        self._apply_mode()
 
     def _load_form(self, rule: dict) -> None:
         """将规则填充到表单（内置语言名称只读）"""
@@ -231,7 +222,7 @@ class LanguageDialog(Dialog):
             widget.setEnabled(editing)
         name = self._selected_name()
         builtin = self._store.is_builtin(name) if name else False
-        overridden = self._store.is_overridden(name) if name else False
+        overridden = builtin and name in self._snapshot.overridden
         self._save_button.setEnabled(editing)
         self._delete_button.setEnabled(
             self._mode == _EditorMode.EDIT_SELECTED and not builtin)
@@ -293,34 +284,48 @@ class LanguageDialog(Dialog):
         }, None
 
     def _save_rule(self, rule: dict) -> None:
-        """保存规则：校验失败弹提示，成功则刷新并选中"""
-        errors = self._store.save_user_rule(rule)
-        if errors:
-            Message.warning(self, self._tr("language", "save_failed")
-                            + "：" + "；".join(errors))
+        """保存后选中规范化名称，失败保留编辑表单供重试。"""
+        try:
+            errors = self._store.save_user_rule(rule)
+            if errors:
+                Message.warning(self, self._tr("language", "save_failed")
+                                + "：" + "；".join(errors))
+                return
+            self._reload_list(select_name=rule[FIELD_NAME].strip())
+        except RuleStorageError:
+            Message.error(self, self._tr("language", "storage_error"))
             return
-        self._reload_list(select_name=rule[FIELD_NAME])
         self._apply_mode()
-        Message.success(self, self._tr("language", "saved"))
+        if self._store.memory_only:
+            Message.warning(self, self._tr("language", "memory_only"))
+        else:
+            Message.success(self, self._tr("language", "saved"))
 
     def _delete_rule(self, name: str, confirmed: bool) -> None:
         """确认后删除自定义语言并回到空闲态"""
         if not confirmed:
             return
-        self._store.delete_language(name)
+        try:
+            self._store.delete_language(name)
+            self._reload_list()
+        except RuleStorageError:
+            Message.error(self, self._tr("language", "storage_error"))
+            return
         self._mode = _EditorMode.IDLE
-        self._reload_list()
+        self._clear_form()
         self._apply_mode()
 
     def _restore_rule(self, name: str) -> None:
         """恢复内置默认并重载表单"""
-        self._store.restore_builtin(name)
-        self._reload_list(select_name=name)
-        rule = self._find_rule(name)
-        if rule is not None:
-            self._load_form(rule)
+        try:
+            restored = self._store.restore_builtin(name)
+            self._reload_list(select_name=name)
+        except RuleStorageError:
+            Message.error(self, self._tr("language", "storage_error"))
+            return
         self._apply_mode()
-        Message.success(self, self._tr("language", "restored"))
+        if restored:
+            Message.success(self, self._tr("language", "restored"))
 
     def _clear_form(self) -> None:
         """清空表单（新增模式），名称恢复可编辑"""
