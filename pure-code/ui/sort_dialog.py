@@ -28,14 +28,9 @@ class SortDialog(Dialog):
         default_files: list[str],
         parent=None,
     ) -> None:
-        """
-        Args:
-            tr: 取词函数 (group, key, **params) -> str
-            ordered_files: 当前导出顺序的文件相对路径列表
-            default_files: 默认顺序的文件相对路径列表（恢复默认时使用）
-            parent: 父控件
-        """
-        super().__init__(parent, title=tr("sort", "title"))
+        """使用插件取词函数显示当前文件顺序，保留默认列表供重置。"""
+        super().__init__(parent, title=tr("sort", "title"),
+                         ok_text=tr("dialog", "ok"), cancel_text=tr("dialog", "cancel"))
         self._tr = tr
         self._default_files = list(default_files)
         self._list = ListWidget(item_height=LIST_ITEM_HEIGHT, parent=self)

@@ -37,7 +37,8 @@ class FileTypeDialog(Dialog):
             extension_counts: 扩展名 → 文件数（"" 表示无扩展名）
             parent: 父控件
         """
-        super().__init__(parent, title=tr("file_type", "title"))
+        super().__init__(parent, title=tr("file_type", "title"),
+                         ok_text=tr("dialog", "ok"), cancel_text=tr("dialog", "cancel"))
         self._tr = tr
         self._boxes: dict[str, CheckBox] = {}
         self.set_content(self._build_content(extension_counts))
