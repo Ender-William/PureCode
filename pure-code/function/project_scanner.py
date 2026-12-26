@@ -11,6 +11,8 @@ from pathlib import Path
 
 from utils.i_logger import ILogger
 
+from .models import normalize_extension
+
 # ===== 常量 =====
 MODULE_NAME = "pure-code.project_scanner"
 NO_EXTENSION = ""
@@ -20,7 +22,7 @@ NO_EXTENSION = ""
 SKIP_DIR_NAMES = frozenset({
     ".git", ".svn", ".hg",
     "node_modules", "__pycache__", ".venv", "venv",
-    ".idea", ".vscode",
+    ".idea", ".vscode", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox",
     "dist", "build", "out", "target", "bin", "obj",
 })
 
@@ -89,10 +91,8 @@ class ProjectScanner:
         Returns:
             过滤后的相对路径列表
         """
-        return [
-            rel for rel in files
-            if Path(rel).suffix.lower() in selected_extensions
-        ]
+        names = {normalize_extension(ext) if ext else NO_EXTENSION for ext in selected_extensions}
+        return [rel for rel in files if Path(rel).suffix.lower() in names]
 
     def _walk(self, root_path: Path, result: ScanResult) -> None:
         """os.walk 自顶向下遍历，目录与文件名就地排序形成默认顺序"""
@@ -100,7 +100,8 @@ class ProjectScanner:
             root_path, onerror=self._on_walk_error
         ):
             dir_names[:] = sorted(
-                (name for name in dir_names if name not in SKIP_DIR_NAMES),
+                (name for name in dir_names if name.casefold() not in SKIP_DIR_NAMES
+                 and not (Path(dir_path) / name).is_junction()),
                 key=str.lower,
             )
             for file_name in sorted(file_names, key=str.lower):
