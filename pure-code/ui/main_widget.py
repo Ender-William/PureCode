@@ -31,6 +31,7 @@ from core.interfaces import PluginServices, TaskStatus
 from utils.thread_utils import run_in_ui_thread
 
 from ..function.export_pipeline import NO_CONTENT, REVIEW_CHANGED
+from ..function.file_order import ordered_selection
 from ..function.output_guard import INVALID_PACKAGE, OutputConflictError
 from ..function.rule_store import RuleStorageError
 from ..service import PureCodeService
@@ -184,6 +185,7 @@ class PureCodeMainWidget(QWidget):
 
     def _on_sort_files(self) -> None:
         """调整文件顺序"""
+        self._tree_panel.flush()
         self._open_sort_dialog(self._ordered_checked_files())
 
     def _open_sort_dialog(self, current_files: list[str]) -> None:
@@ -222,6 +224,7 @@ class PureCodeMainWidget(QWidget):
 
     def _on_start_export(self) -> None:
         """开始导出"""
+        self._tree_panel.flush()
         self._start_export_flow(self._ordered_checked_files())
 
     # ===== 扫描流程 =====
@@ -307,6 +310,7 @@ class PureCodeMainWidget(QWidget):
 
     def _start_review(self, exporting: bool = False) -> None:
         """提交检查，冻结当前选择和处理选项。"""
+        self._tree_panel.flush()
         files = self._ordered_checked_files()
         if not files:
             Message.warning(self, self._tr("export", "no_selection"))
@@ -449,12 +453,7 @@ class PureCodeMainWidget(QWidget):
 
     def _ordered_checked_files(self) -> list[str]:
         """勾选文件按自定义顺序（若有）排列，未列入的按默认顺序追加"""
-        checked = self._tree_panel.checked_files()
-        if not self._custom_order:
-            return checked
-        ordered = [rel for rel in self._custom_order if rel in checked]
-        ordered.extend(rel for rel in checked if rel not in set(ordered))
-        return ordered
+        return ordered_selection(self._tree_panel.checked_files(), self._custom_order)
 
     # ===== 任务提交与状态机 =====
 
@@ -510,7 +509,7 @@ class PureCodeMainWidget(QWidget):
     def _apply_state(self) -> None:
         """按状态机转换表刷新工具栏动作可用性（导出另需勾选非空）"""
         ready = self._state == _UiState.READY
-        selected = bool(self._tree_panel.checked_files())
+        selected = self._tree_panel.checked_count() > 0
         self._pages.setCurrentIndex(int(bool(self._project_root)))
         self._header.set_project(self._project_root)
         self._tree_panel.setEnabled(ready)

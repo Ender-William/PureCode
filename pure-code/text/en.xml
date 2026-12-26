@@ -26,6 +26,9 @@
   <group name="tree">
     <text key="stats">{checked} of {total} selected</text>
     <text key="empty_hint">No files</text>
+    <text key="search">Find file or folder</text>
+    <text key="select_visible">Select matching files</text>
+    <text key="clear_visible">Clear matching files</text>
   </group>
   <group name="settings">
     <text key="title">Processing</text>
