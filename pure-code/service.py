@@ -10,6 +10,7 @@ from pathlib import Path
 
 from utils.logging_tools import LoggerManager
 
+from .function.automation import ExportRequest
 from .function.document_options import DocumentOptions
 from .function.exclusions import Exclusions
 from .function.export_pipeline import ExportPipeline, ProgressCallback
@@ -50,25 +51,18 @@ class PureCodeService:
     # ===== 对外 API（与 information.py 的 service_api 保持同步）=====
 
     def export_code_document(
-        self,
-        project_dir: str,
-        output_path: str,
-        extensions: "list[str] | None" = None,
-        remove_blank_lines: bool = False,
+        self, project_dir: str, output_path: str, extensions: list[str] | None = None,
+        remove_blank_lines: bool = False, *, preflight_only: bool = False,
+        options: dict | None = None, revision: str = "",
     ) -> dict:
-        """扫描 project_dir 并按默认顺序将去注释的代码写入 output_path。
+        """按扫描结果检查或生成 Word。保留前四个参数和旧导出结果。
 
-        extensions 限定扩展名（None 表示全部），remove_blank_lines 控制是否移除空行。
-        返回 output_path、file_count、skipped、unmatched 组成的字典。目录无效抛出
-        NotADirectoryError，规则读取失败抛出 RuleStorageError，写入失败抛出 OSError。
-        冲突、目标变动、覆盖非普通 .docx 或用空正文覆盖时抛出 OutputConflictError（ValueError 子类）。
+        preflight_only 只返回无正文的文件清单、估算和 revision，可把 output_path 设为空串。
+        options 控制相对路径、排除、取舍、编码与版式。revision 可用于约束正式导出的内容。
+        配置或清单无效、输出冲突抛出 ValueError，存储和磁盘错误原样上抛。
         """
-        scan = self._scanner.scan(project_dir)
-        files = scan.files
-        if extensions is not None:
-            files = self._scanner.filter_by_extensions(files, set(extensions))
-        return self._pipeline.run(
-            project_dir, files, output_path, remove_blank_lines=remove_blank_lines, require_content=True)
+        request = ExportRequest.prepare(self._scanner, project_dir, extensions, remove_blank_lines, options)
+        return request.execute(self._pipeline, output_path, preflight_only, revision)
 
     def list_supported_languages(self) -> list[dict]:
         """
