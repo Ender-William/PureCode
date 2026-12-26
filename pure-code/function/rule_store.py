@@ -13,14 +13,9 @@ from core.data.data_provider import DataProviderError
 from core.interfaces import DataNamespace, IDataProvider
 from utils.i_logger import ILogger
 
-from .models import (
-    FIELD_BUILTIN,
-    FIELD_EXTENSIONS,
-    FIELD_NAME,
-    normalize_extension,
-    normalize_rule,
-    validate_rule,
-)
+from .models import FIELD_NAME, normalize_rule, validate_rule
+from .rule_edit import edited_rules
+from .rule_snapshot import RuleSnapshot
 
 # ===== 常量 =====
 DEFAULT_RULES_RELATIVE_PATH = Path("config") / "default_rules.json"
@@ -29,13 +24,23 @@ MODULE_NAME = "pure-code.rule_store"
 PLUGIN_TYPE_ID = "pure-code"
 
 
+class RuleStorageError(RuntimeError):
+    """已注入的私有存储读写失败，调用方应提示重试并保留当前编辑内容。"""
+
+    REGISTRATION = "语言规则存储注册失败"
+    READ = "用户语言规则读取失败"
+    INVALID = "用户语言规则格式错误"
+    WRITE = "用户语言规则保存失败"
+    MESSAGES = frozenset({REGISTRATION, READ, INVALID, WRITE})
+
+
 class RuleStore:
     """
     语言注释规则注册表
 
     内置规则随插件发布只读；用户可新增语言或覆盖内置语言，
     覆盖数据经 DataProvider 持久化（插件卸载时可随数据清除）。
-    DataProvider 不可用时降级为仅内存态并记日志，不影响主流程。
+    未注入 DataProvider 或插件 ID 时降级为内存态。已配置的存储失败时显式报错。
     """
 
     def __init__(
@@ -45,15 +50,7 @@ class RuleStore:
         plugin_id: "str | None" = None,
         logger: "ILogger | None" = None,
     ) -> None:
-        """
-        初始化规则存储并加载内置规则与用户覆盖
-
-        Args:
-            plugin_dir: 插件目录路径（定位 config/default_rules.json）
-            data_provider: 框架数据提供者，可为 None（降级为内存态）
-            plugin_id: 插件 UUID（DataProvider 命名空间隔离依据）
-            logger: 框架日志器，可为 None
-        """
+        """从插件目录加载内置规则，私有规则按插件 UUID 在每次操作开始时读取。"""
         self._plugin_dir = Path(plugin_dir)
         self._data_provider = data_provider
         self._plugin_id = plugin_id
@@ -61,59 +58,49 @@ class RuleStore:
         # 框架不在插件加载期代办 DataProvider 注册，首次读写前须自行确保
         self._registered = self._ensure_registered()
         self._builtin_rules: list[dict] = self._load_builtin_rules()
-        self._user_overrides: list[dict] = self._load_user_overrides()
+        self._memory_overrides: list[dict] = []
+
+    @property
+    def memory_only(self) -> bool:
+        """未注入数据服务或插件 UUID 时返回 True，变更仅当前实例可见。"""
+        return self._data_provider is None or not self._plugin_id
+
+    def snapshot(self) -> RuleSnapshot:
+        """一次读取并合并规则，返回独立快照。私有数据读取失败抛出 RuleStorageError。"""
+        # 框架分别创建 API 和界面服务，PRIVATE 写入不触发订阅通知。
+        return RuleSnapshot(self._builtin_rules, self._load_user_overrides())
 
     def effective_rules(self) -> list[dict]:
-        """
-        合并内置规则与用户覆盖（同名用户优先），标注 builtin 来源标记
-
-        Returns:
-            生效规则副本列表（修改返回值不影响存储内部状态）
-        """
-        merged: dict[str, dict] = {}
-        for rule in self._builtin_rules:
-            merged[rule[FIELD_NAME]] = {**rule, FIELD_BUILTIN: True}
-        for rule in self._user_overrides:
-            is_builtin = rule[FIELD_NAME] in merged
-            merged[rule[FIELD_NAME]] = {**rule, FIELD_BUILTIN: is_builtin}
-        return list(merged.values())
+        """返回含 builtin 标记的最新规则副本列表，读取失败抛出 RuleStorageError。"""
+        return list(self.snapshot().by_name.values())
 
     def rule_for_extension(self, extension: str) -> "dict | None":
-        """
-        按扩展名查找生效规则（大小写不敏感、可省略前导点）
-
-        Args:
-            extension: 文件扩展名，如 "py" 或 ".PY"
-
-        Returns:
-            命中的规则 dict（含 builtin 标记），未命中返回 None
-        """
-        ext = normalize_extension(extension)
-        for rule in self.effective_rules():
-            if ext in rule[FIELD_EXTENSIONS]:
-                return rule
-        return None
+        """按扩展名返回最新规则或 None，读取失败抛出 RuleStorageError。"""
+        return self.snapshot().rule_for_extension(extension)
 
     def save_user_rule(self, rule: dict) -> list[str]:
-        """
-        新增或覆盖语言规则并持久化（同名覆盖内置规则即为「用户覆盖」）
-
-        Args:
-            rule: 规则数据（未校验亦可，内部先校验再规范化）
-
-        Returns:
-            中文校验错误列表，空列表表示保存成功
-        """
+        """校验并保存规则字典，返回错误列表（成功为空），读写失败抛出 RuleStorageError。"""
         errors = validate_rule(rule)
         if errors:
             return errors
         normalized = normalize_rule(rule)
-        self._user_overrides = [
-            item for item in self._user_overrides
+        overrides = [
+            item for item in self._load_user_overrides()
             if item[FIELD_NAME] != normalized[FIELD_NAME]
         ]
-        self._user_overrides.append(normalized)
-        self._persist_overrides()
+        overrides.append(normalized)
+        self._persist_overrides(overrides)
+        return []
+
+    def save_edit(self, rule: dict, previous: str | None = None) -> list[str]:
+        """保存编辑器表单，previous 指向改名前的规则。无效时返回错误，冲突或存储失败上抛。"""
+        errors = validate_rule(rule)
+        if errors:
+            return errors
+        overrides = self._load_user_overrides()
+        current = RuleSnapshot(self._builtin_rules, overrides)
+        changes = edited_rules(current, overrides, normalize_rule(rule), previous)
+        self._persist_overrides(changes)
         return []
 
     def delete_language(self, name: str) -> bool:
@@ -125,6 +112,9 @@ class RuleStore:
 
         Returns:
             是否删除成功
+
+        Raises:
+            RuleStorageError: 读取或保存用户规则失败
         """
         if self.is_builtin(name):
             return False
@@ -138,7 +128,10 @@ class RuleStore:
             name: 内置语言名称
 
         Returns:
-            是否恢复成功（语言非内置或本就无法覆盖时返回 False）
+            是否恢复成功（语言非内置或本就没有覆盖时返回 False）
+
+        Raises:
+            RuleStorageError: 读取或保存用户规则失败
         """
         if not self.is_builtin(name):
             return False
@@ -149,32 +142,21 @@ class RuleStore:
         return any(rule[FIELD_NAME] == name for rule in self._builtin_rules)
 
     def is_overridden(self, name: str) -> bool:
-        """判断指定语言当前是否被用户规则覆盖"""
-        return any(rule[FIELD_NAME] == name for rule in self._user_overrides)
+        """按名称判断当前是否存在用户规则，读取失败抛出 RuleStorageError。"""
+        return any(rule[FIELD_NAME] == name for rule in self._load_user_overrides())
 
     def _remove_override(self, name: str) -> bool:
         """从用户覆盖中移除指定名称并持久化，返回是否有变更"""
-        before = len(self._user_overrides)
-        self._user_overrides = [
-            item for item in self._user_overrides if item[FIELD_NAME] != name
-        ]
-        if len(self._user_overrides) == before:
+        overrides = self._load_user_overrides()
+        remaining = [item for item in overrides if item[FIELD_NAME] != name]
+        if len(remaining) == len(overrides):
             return False
-        self._persist_overrides()
+        self._persist_overrides(remaining)
         return True
 
     def _ensure_registered(self) -> bool:
-        """
-        确保插件已在 DataProvider 注册
-
-        框架加载插件时不代办 DataProvider 注册（读写前插件须自行确保）；
-        重复注册会抛 DataProviderError，需容忍（框架 API 注册实例与插件
-        UI 实例可能先后初始化同一插件 ID）。
-
-        Returns:
-            是否可用 DataProvider 持久化
-        """
-        if self._data_provider is None or not self._plugin_id:
+        """按 UUID 注册私有存储。界面与 API 同时注册时，复查是否已有一方成功。"""
+        if self.memory_only:
             return False
         try:
             if self._data_provider.get_plugin_info(self._plugin_id) is None:
@@ -204,17 +186,25 @@ class RuleStore:
         return self._normalize_rule_list(rules if isinstance(rules, list) else [], "内置")
 
     def _load_user_overrides(self) -> list[dict]:
-        """从 DataProvider 读取用户覆盖规则，不可用时降级为空并记日志"""
+        """读取最新覆盖。已配置的存储故障时终止操作，避免按空列表覆盖已有数据。"""
+        if self.memory_only:
+            return self._memory_overrides
         if not self._registered:
-            return []
+            self._registered = self._ensure_registered()
+        if not self._registered:
+            raise RuleStorageError(RuleStorageError.REGISTRATION)
         try:
             raw = self._data_provider.get_plugin_data(
                 self._plugin_id, USER_OVERRIDES_KEY, DataNamespace.PRIVATE, default=[]
             )
         except DataProviderError as exc:
+            self._registered = False
             self._log_error(f"用户语言规则读取失败: {exc}")
-            return []
-        return self._normalize_rule_list(raw if isinstance(raw, list) else [], "用户")
+            raise RuleStorageError(RuleStorageError.READ) from exc
+        if not isinstance(raw, list):
+            self._log_error("用户语言规则格式错误，预期为列表")
+            raise RuleStorageError(RuleStorageError.INVALID)
+        return self._normalize_rule_list(raw, "用户")
 
     def _normalize_rule_list(self, raw_rules: list, source: str) -> list[dict]:
         """校验并规范化规则列表，非法条目跳过并记 WARNING"""
@@ -228,23 +218,23 @@ class RuleStore:
             normalized.append(normalize_rule(item))
         return normalized
 
-    def _persist_overrides(self) -> None:
-        """持久化用户覆盖规则，DataProvider 不可用时仅保留内存态并记日志"""
-        if not self._registered:
-            self._registered = self._ensure_registered()
-        if not self._registered:
+    def _persist_overrides(self, overrides: list[dict]) -> None:
+        """写入整份新规则。存储失败不发布未保存的变更，允许用户重试。"""
+        if self.memory_only:
+            self._memory_overrides = overrides
             self._log_warning("DataProvider 不可用，用户语言规则仅保留在内存")
             return
         try:
             self._data_provider.set_plugin_data(
                 self._plugin_id,
                 USER_OVERRIDES_KEY,
-                self._user_overrides,
+                overrides,
                 DataNamespace.PRIVATE,
                 notify=False,
             )
         except DataProviderError as exc:
             self._log_error(f"用户语言规则保存失败: {exc}")
+            raise RuleStorageError(RuleStorageError.WRITE) from exc
 
     def _log_warning(self, message: str) -> None:
         """记录 WARNING 日志（logger 缺失时静默降级）"""

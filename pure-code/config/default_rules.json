@@ -82,6 +82,150 @@
       "string_delimiters": ["\""],
       "escape_char": "\\",
       "nested_block": true
+    },
+    {
+      "name": "Kotlin",
+      "extensions": [".kt", ".kts"],
+      "line_comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "string_delimiters": ["\"\"\"", "\"", "'", "`"],
+      "escape_char": "\\",
+      "nested_block": true
+    },
+    {
+      "name": "Swift",
+      "extensions": [".swift"],
+      "line_comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "string_delimiters": ["\"\"\"", "\""],
+      "escape_char": "\\",
+      "nested_block": true
+    },
+    {
+      "name": "Dart",
+      "extensions": [".dart"],
+      "line_comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "string_delimiters": ["\"\"\"", "'''", "\"", "'"],
+      "escape_char": "\\",
+      "nested_block": true
+    },
+    {
+      "name": "Scala",
+      "extensions": [".scala", ".sc"],
+      "line_comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "string_delimiters": ["\"\"\"", "\"", "'", "`"],
+      "escape_char": "\\",
+      "nested_block": true
+    },
+    {
+      "name": "SQL",
+      "extensions": [".sql", ".ddl", ".dml"],
+      "line_comments": ["--"],
+      "block_comments": [["/*", "*/"]],
+      "string_delimiters": ["\"", "'", "`"],
+      "escape_char": "\\",
+      "nested_block": true
+    },
+    {
+      "name": "Lua",
+      "extensions": [".lua"],
+      "line_comments": ["--"],
+      "block_comments": [["--[[", "]]"]],
+      "string_delimiters": ["\"", "'"],
+      "escape_char": "\\",
+      "nested_block": false
+    },
+    {
+      "name": "Shell",
+      "extensions": [".sh", ".bash", ".zsh"],
+      "line_comments": ["#"],
+      "block_comments": [],
+      "string_delimiters": ["\"", "'", "`"],
+      "escape_char": "\\",
+      "nested_block": false
+    },
+    {
+      "name": "PowerShell",
+      "extensions": [".ps1", ".psm1", ".psd1"],
+      "line_comments": ["#"],
+      "block_comments": [["<#", "#>"]],
+      "string_delimiters": ["\"", "'"],
+      "escape_char": "`",
+      "nested_block": false
+    },
+    {
+      "name": "PHP",
+      "extensions": [".php", ".php8"],
+      "line_comments": ["//", "#"],
+      "block_comments": [["/*", "*/"]],
+      "string_delimiters": ["\"", "'", "`"],
+      "escape_char": "\\",
+      "nested_block": false
+    },
+    {
+      "name": "Ruby",
+      "extensions": [".rb", ".rake", ".gemspec"],
+      "line_comments": ["#"],
+      "block_comments": [["=begin", "=end"]],
+      "string_delimiters": ["\"", "'", "`"],
+      "escape_char": "\\",
+      "nested_block": false
+    },
+    {
+      "name": "CSS",
+      "extensions": [".css"],
+      "line_comments": [],
+      "block_comments": [["/*", "*/"]],
+      "string_delimiters": ["\"", "'"],
+      "escape_char": "\\",
+      "nested_block": false
+    },
+    {
+      "name": "SCSS",
+      "extensions": [".scss"],
+      "line_comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "string_delimiters": ["\"", "'"],
+      "escape_char": "\\",
+      "nested_block": false
+    },
+    {
+      "name": "JSONC",
+      "extensions": [".jsonc"],
+      "line_comments": ["//"],
+      "block_comments": [["/*", "*/"]],
+      "string_delimiters": ["\""],
+      "escape_char": "\\",
+      "nested_block": false
+    },
+    {
+      "name": "HTML",
+      "extensions": [".html", ".htm", ".xhtml"],
+      "line_comments": [],
+      "block_comments": [["<!--", "-->"]],
+      "string_delimiters": [],
+      "escape_char": "\\",
+      "nested_block": false
+    },
+    {
+      "name": "XML",
+      "extensions": [".xml", ".xsl", ".xslt", ".xsd", ".xaml"],
+      "line_comments": [],
+      "block_comments": [["<!--", "-->"]],
+      "string_delimiters": [],
+      "escape_char": "\\",
+      "nested_block": false
+    },
+    {
+      "name": "Vue",
+      "extensions": [".vue"],
+      "line_comments": [],
+      "block_comments": [["<!--", "-->"]],
+      "string_delimiters": [],
+      "escape_char": "\\",
+      "nested_block": false
     }
   ]
 }

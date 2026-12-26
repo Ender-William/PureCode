@@ -23,6 +23,11 @@ FIELD_BUILTIN = "builtin"
 DEFAULT_ESCAPE_CHAR = "\\"
 BLOCK_COMMENT_PAIR_SIZE = 2
 
+# ===== 表单可触发的校验结果，同时供 UI 映射为插件当前语言 =====
+ERROR_NAME_REQUIRED = "语言名称不能为空"
+ERROR_EXTENSIONS_REQUIRED = "扩展名列表不能为空"
+ERROR_COMMENTS_REQUIRED = "单行注释符与块注释符至少配置一项"
+
 
 def validate_rule(rule: Any) -> list[str]:
     """
@@ -38,7 +43,7 @@ def validate_rule(rule: Any) -> list[str]:
         return ["规则必须是字典对象"]
     errors: list[str] = []
     if not _is_non_empty_str(rule.get(FIELD_NAME)):
-        errors.append("语言名称不能为空")
+        errors.append(ERROR_NAME_REQUIRED)
     errors.extend(_validate_extensions(rule.get(FIELD_EXTENSIONS)))
     errors.extend(_validate_comment_tokens(rule))
     errors.extend(_validate_string_fields(rule))
@@ -46,15 +51,7 @@ def validate_rule(rule: Any) -> list[str]:
 
 
 def normalize_rule(rule: dict) -> dict:
-    """
-    规范化规则：仅保留已知字段、补默认值、扩展名统一小写并补前导点
-
-    Args:
-        rule: 已通过 validate_rule 校验的规则
-
-    Returns:
-        规范化后的新规则 dict（不修改入参）
-    """
+    """返回已校验规则的新副本，仅保留已知字段，补默认值并将扩展名转为带点的小写形式。"""
     extensions = [normalize_extension(ext) for ext in rule[FIELD_EXTENSIONS]]
     return {
         FIELD_NAME: str(rule[FIELD_NAME]).strip(),
@@ -90,7 +87,7 @@ def _is_non_empty_str(value: Any) -> bool:
 def _validate_extensions(value: Any) -> list[str]:
     """校验扩展名字段：必须为非空字符串组成的非空列表"""
     if not isinstance(value, list) or not value:
-        return ["扩展名列表不能为空"]
+        return [ERROR_EXTENSIONS_REQUIRED]
     if not all(_is_non_empty_str(item) for item in value):
         return ["扩展名必须为非空字符串"]
     return []
@@ -103,7 +100,7 @@ def _validate_comment_tokens(rule: dict) -> list[str]:
     if not isinstance(lines, list) or not isinstance(blocks, list):
         return ["注释符配置必须为列表"]
     if not lines and not blocks:
-        return ["单行注释符与块注释符至少配置一项"]
+        return [ERROR_COMMENTS_REQUIRED]
     errors: list[str] = []
     if not all(_is_non_empty_str(token) for token in lines):
         errors.append("单行注释符必须为非空字符串")

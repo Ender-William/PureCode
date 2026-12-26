@@ -1,114 +1,134 @@
-"""
-PureCode 文件顺序调整对话框
+"""UIKit 多选排序，支持搜索、按组移动、恢复默认以及内部拖拽。"""
 
-以可拖拽列表展示当前选中文件的导出顺序：拖拽或上移/下移按钮调整，
-支持一键恢复默认排序（深度优先、每层名称字母序）。仅视图与事件分发。
-"""
-
+from functools import partial
+from html import escape
 from typing import Callable
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QItemSelectionModel, QSignalBlocker, Qt, QTimer
+from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QVBoxLayout, QWidget
 
-from InstructionX_UIKit.components import Dialog, ListWidget
+from InstructionX_UIKit.components import Button, Dialog, ListWidget
 
-# ===== 布局常量 =====
-LIST_MIN_HEIGHT = 320
-LIST_ITEM_HEIGHT = 28
-DIALOG_MIN_WIDTH = 560
+from ..function.file_order import Movement, move_paths
+from .controls import Caption, Search, Tool
+
+LIST_MIN_HEIGHT = 285
+LIST_ITEM_HEIGHT = 29
+DIALOG_MIN_WIDTH = 610
+DELAY_MS = 120
+MOVES = ((Movement.TOP, "align-top-box"), (Movement.UP, "arrow-up"),
+         (Movement.DOWN, "arrow-down"), (Movement.BOTTOM, "align-bottom-box"))
 
 
 class SortDialog(Dialog):
-    """文件顺序调整对话框（拖拽 InternalMove + 上移/下移 + 恢复默认）"""
+    """文件排序编辑器，只有确认对话框才将新顺序交给项目。"""
 
-    def __init__(
-        self,
-        tr: Callable[..., str],
-        ordered_files: list[str],
-        default_files: list[str],
-        parent=None,
-    ) -> None:
-        """
-        Args:
-            tr: 取词函数 (group, key, **params) -> str
-            ordered_files: 当前导出顺序的文件相对路径列表
-            default_files: 默认顺序的文件相对路径列表（恢复默认时使用）
-            parent: 父控件
-        """
-        super().__init__(parent, title=tr("sort", "title"))
+    def __init__(self, tr: Callable, ordered_files: list[str], default_files: list[str], parent=None) -> None:
+        super().__init__(parent, title=tr("sort", "title"),
+                         ok_text=tr("dialog", "ok"), cancel_text=tr("dialog", "cancel"))
         self._tr = tr
         self._default_files = list(default_files)
         self._list = ListWidget(item_height=LIST_ITEM_HEIGHT, parent=self)
+        self._search = Search(self)
+        self._search.setPlaceholderText(tr("sort", "search"))
+        self._stats = Caption(self, 12)
+        self._delay = QTimer(self, interval=DELAY_MS, singleShot=True)
+        self._delay.timeout.connect(self._filter)
+        self._search.textChanged.connect(lambda: self._delay.start())
+        self._search.returnPressed.connect(self._filter)
+        self._list.itemSelectionChanged.connect(self._summary)
         self.setMinimumWidth(DIALOG_MIN_WIDTH)
-        self.set_content(self._build_content(ordered_files))
+        self.set_content(self._build_content())
+        self._fill(ordered_files)
 
     def ordered_files(self) -> list[str]:
-        """
-        对话框当前列表顺序的文件相对路径
-
-        Returns:
-            自上而下的文件相对路径列表
-        """
+        """返回完整顺序，保留当前搜索未命中的文件。"""
         return [self._list.item(row).text() for row in range(self._list.count())]
 
-    def _build_content(self, ordered_files: list[str]) -> QWidget:
-        """组装说明、按钮行与可拖拽列表"""
+    def _build_content(self) -> QWidget:
         content = QWidget(self)
         layout = QVBoxLayout(content)
-        hint = QLabel(self._tr("sort", "hint"), content)
+        hint = Caption(content)
+        hint.setText(self._tr("sort", "hint"))
         hint.setWordWrap(True)
         layout.addWidget(hint)
-        layout.addLayout(self._build_button_row(content))
+        layout.addWidget(self._search)
+        layout.addLayout(self._build_buttons(content))
         self._setup_list()
-        self._fill(ordered_files)
         layout.addWidget(self._list, 1)
+        layout.addWidget(self._stats)
         return content
 
     def _setup_list(self) -> None:
-        """配置列表：单选 + 内部拖拽移动"""
+        """长路径省略中段，悬停提供完整路径，避免逐项额外初始化。"""
         self._list.setMinimumHeight(LIST_MIN_HEIGHT)
-        self._list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._list.setUniformItemSizes(True)
+        self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self._list.setMouseTracking(True)
+        self._list.itemEntered.connect(lambda item: item.setToolTip(escape(item.text())))
+        self._list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self._list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self._list.setDefaultDropAction(Qt.DropAction.MoveAction)
 
-    def _build_button_row(self, parent: QWidget) -> QHBoxLayout:
-        """上移/下移/恢复默认按钮行"""
+    def _build_buttons(self, parent: QWidget) -> QHBoxLayout:
         row = QHBoxLayout()
-        move_up = QPushButton(self._tr("sort", "move_up"), parent)
-        move_down = QPushButton(self._tr("sort", "move_down"), parent)
-        reset = QPushButton(self._tr("sort", "reset_default"), parent)
-        move_up.clicked.connect(self._on_move_up)
-        move_down.clicked.connect(self._on_move_down)
-        reset.clicked.connect(self._on_reset_default)
-        row.addWidget(move_up)
-        row.addWidget(move_down)
-        row.addWidget(reset)
+        for move, icon in MOVES:
+            button = Tool(icon, parent)
+            button.setText(self._tr("sort", move.value))
+            button.clicked.connect(partial(self._move, move))
+            row.addWidget(button)
         row.addStretch(1)
+        reset = Button(self._tr("sort", "reset_default"), variant="text", parent=parent)
+        reset.clicked.connect(lambda: self._fill(self._default_files))
+        row.addWidget(reset)
         return row
 
-    def _fill(self, files: list[str]) -> None:
-        """按给定顺序重建列表项"""
-        self._list.clear()
-        self._list.add_items(files)
+    def _fill(self, files: list[str], selected: set[str] | None = None) -> None:
+        """批量填充并在移动后保留多选，清除搜索以便核对真实顺序。"""
+        self._delay.stop()
+        with QSignalBlocker(self._search), QSignalBlocker(self._list):
+            self._search.clear()
+            self._list.clear()
+            self._list.addItems(files)
+            self._list.setDragEnabled(True)
+            if selected:
+                self._restore(files, selected)
+        self._summary()
 
-    def _move_selected(self, delta: int) -> None:
-        """将当前选中项上移/下移一位（越界时不动）"""
-        row = self._list.currentRow()
-        target = row + delta
-        if row < 0 or not 0 <= target < self._list.count():
-            return
-        item = self._list.takeItem(row)
-        self._list.insertItem(target, item)
-        self._list.setCurrentRow(target)
+    def _restore(self, files: list[str], selected: set[str]) -> None:
+        first = None
+        for row, name in enumerate(files):
+            if name in selected:
+                self._list.item(row).setSelected(True)
+                if first is None:
+                    first = row
+        if first is not None:
+            self._list.setCurrentRow(first, QItemSelectionModel.SelectionFlag.NoUpdate)
+            self._list.scrollToItem(self._list.item(first))
 
-    def _on_move_up(self) -> None:
-        """上移选中项（槽函数，仅分发）"""
-        self._move_selected(-1)
+    def _move(self, movement: Movement) -> None:
+        """传递用户可见的选区给排序策略。"""
+        if self._delay.isActive():
+            self._filter()
+        selection = {item.text() for item in self._list.selectedItems() if not item.isHidden()}
+        if selection:
+            self._fill(move_paths(self.ordered_files(), selection, movement), selection)
 
-    def _on_move_down(self) -> None:
-        """下移选中项（槽函数，仅分发）"""
-        self._move_selected(1)
+    def _filter(self) -> None:
+        """隐藏未匹配的文件，搜索中禁用拖拽以避免落点歧义。"""
+        self._delay.stop()
+        query = self._search.text().strip().casefold()
+        with QSignalBlocker(self._list):
+            for row in range(self._list.count()):
+                item = self._list.item(row)
+                hidden = query not in item.text().casefold()
+                item.setHidden(hidden)
+                if hidden:
+                    item.setSelected(False)
+        self._list.setDragEnabled(not query)
+        self._summary()
 
-    def _on_reset_default(self) -> None:
-        """恢复默认排序（槽函数，仅分发）"""
-        self._fill(self._default_files)
+    def _summary(self) -> None:
+        self._stats.setText(self._tr("sort", "selection", count=len(self._list.selectedItems()),
+                                     total=self._list.count()))

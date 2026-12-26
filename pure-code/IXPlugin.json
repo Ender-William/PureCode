@@ -1,15 +1,18 @@
 {
   "id": "pure-code",
   "name": "PureCode",
-  "version": "release.1.0.0",
+  "version": "release.1.0.1",
+  "compatible_framework_versions": ["alpha.1.1.4"],
   "main": "entrance.py",
   "description": {
-    "zh": "去除代码注释、编排文件顺序并导出 Word 文档，用于软件著作权申请材料。",
-    "en": "Strip code comments, arrange file order and export a Word document for software copyright applications."
+    "zh": "筛选项目源码、对照去注释结果，按方案导出 Word。支持本机 Word 分页预览与首尾页另存 PDF。",
+    "en": "Review source files, compare cleaned code and export a reusable Word layout. Preview local Word pagination and save selected pages as PDF."
   },
   "author": "William_Kuang",
   "keywords": ["软著", "代码导出", "comment-stripper", "docx"],
   "dependencies": {
-    "python-docx": ">=1.1.0"
+    "python-docx": ">=1.1.0",
+    "pywin32": ">=311",
+    "pypdf": ">=6.0,<8"
   }
 }

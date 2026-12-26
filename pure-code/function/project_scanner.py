@@ -6,21 +6,27 @@ PureCode 项目目录扫描
 """
 
 import os
+import stat
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from utils.i_logger import ILogger
 
+from .exclusions import Exclusions
+from .models import normalize_extension
+from .operation import checkpoint
+
 # ===== 常量 =====
 MODULE_NAME = "pure-code.project_scanner"
 NO_EXTENSION = ""
+ZERO_SIZE_PREFIX = "0:"
 
 # 扫描时默认跳过的目录名：版本控制、依赖目录与常见缓存/构建产物，
 # 避免 node_modules/.git 等噪声文件淹没文件树（软著材料只关心自有源码）
 SKIP_DIR_NAMES = frozenset({
     ".git", ".svn", ".hg",
     "node_modules", "__pycache__", ".venv", "venv",
-    ".idea", ".vscode",
+    ".idea", ".vscode", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox",
     "dist", "build", "out", "target", "bin", "obj",
 })
 
@@ -39,6 +45,13 @@ class ScanResult:
     root: str
     files: list[str] = field(default_factory=list)
     extension_counts: dict[str, int] = field(default_factory=dict)
+    recognized: set[str] = field(default_factory=set)
+    stamps: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def zero_byte_paths(self) -> set[str]:
+        """复用扫描时的大小和时间戳，只标记已确认大小为零的普通文件。"""
+        return {path for path, stamp in self.stamps.items() if stamp.startswith(ZERO_SIZE_PREFIX)}
 
 
 class ProjectScanner:
@@ -55,24 +68,17 @@ class ProjectScanner:
         """
         self._logger = logger
 
-    def scan(self, root: "str | Path") -> ScanResult:
-        """
-        扫描项目目录
+    def scan(self, root: "str | Path", *, track_changes: bool = False,
+             exclude_patterns: tuple[str, ...] = ()) -> ScanResult:
+        """按默认顺序扫描根目录。可选收集文件元信息或按相对路径模式剪枝。
 
-        Args:
-            root: 项目根目录
-
-        Returns:
-            ScanResult（files 按默认顺序：深度优先、每层名称字母序）
-
-        Raises:
-            NotADirectoryError: root 不是有效目录
+        目录不存在抛出 NotADirectoryError，模式无效抛出 ValueError。
         """
         root_path = Path(root)
         if not root_path.is_dir():
             raise NotADirectoryError(f"无效的项目目录: {root}")
         result = ScanResult(root=str(root_path))
-        self._walk(root_path, result)
+        self._walk(root_path, result, track_changes, Exclusions(exclude_patterns))
         self._log_info(f"扫描完成: {root_path}，共 {len(result.files)} 个文件")
         return result
 
@@ -89,28 +95,51 @@ class ProjectScanner:
         Returns:
             过滤后的相对路径列表
         """
-        return [
-            rel for rel in files
-            if Path(rel).suffix.lower() in selected_extensions
-        ]
+        names = {normalize_extension(ext) if ext else NO_EXTENSION for ext in selected_extensions}
+        return [rel for rel in files if Path(rel).suffix.lower() in names]
 
-    def _walk(self, root_path: Path, result: ScanResult) -> None:
+    def _walk(self, root_path: Path, result: ScanResult, track_changes: bool, excluded: Exclusions) -> None:
         """os.walk 自顶向下遍历，目录与文件名就地排序形成默认顺序"""
         for dir_path, dir_names, file_names in os.walk(
             root_path, onerror=self._on_walk_error
         ):
-            dir_names[:] = sorted(
-                (name for name in dir_names if name not in SKIP_DIR_NAMES),
-                key=str.lower,
-            )
+            checkpoint()
+            folder = Path(dir_path)
+            dir_names[:] = self._folders(root_path, folder, dir_names, excluded)
             for file_name in sorted(file_names, key=str.lower):
-                absolute = Path(dir_path) / file_name
+                checkpoint()
+                absolute = folder / file_name
                 relative = absolute.relative_to(root_path).as_posix()
+                if excluded.matches(relative):
+                    continue
                 result.files.append(relative)
-                extension = absolute.suffix.lower()
-                result.extension_counts[extension] = (
-                    result.extension_counts.get(extension, 0) + 1
-                )
+                if track_changes:
+                    result.stamps[relative] = self._stamp(absolute)
+                ext = absolute.suffix.lower()
+                result.extension_counts[ext] = result.extension_counts.get(ext, 0) + 1
+
+    @staticmethod
+    def _folders(root: Path, parent: Path, names: list[str], excluded: Exclusions) -> list[str]:
+        """先剪枝再遍历，禁止通过连接点、符号链接或已排除目录向下扫描。"""
+        kept = []
+        for name in names:
+            path = parent / name
+            if name.casefold() in SKIP_DIR_NAMES or path.is_junction() or path.is_symlink():
+                continue
+            if not excluded.matches(path.relative_to(root).as_posix(), directory=True):
+                kept.append(name)
+        return sorted(kept, key=str.lower)
+
+    def _stamp(self, path: Path) -> str:
+        """仅读尺寸和最后修改时间。无法取元信息时按变化处理。"""
+        try:
+            meta = path.lstat()
+            if not stat.S_ISREG(meta.st_mode):
+                return ""
+            return f"{meta.st_size}:{meta.st_mtime_ns}"
+        except OSError as error:
+            self._log_warning(f"读取文件元信息失败：{path.name}（{error}）")
+            return ""
 
     def _on_walk_error(self, error: OSError) -> None:
         """os.walk 错误回调：目录不可读等异常跳过并记 WARNING，不中断扫描"""

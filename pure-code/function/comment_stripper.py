@@ -1,8 +1,8 @@
 """
 PureCode 去注释引擎
 
-规则驱动的单遍扫描状态机：由 LanguageRule 数据（见 function/models.py）
-完全决定词法行为，不硬编码任何具体语言——新增语言只需新增规则数据。
+默认 Python 使用语法树与词法记号。通用规则使用逐字符状态机，
+保留用户的自定义注释和字符串界定符。
 
 设计要点：
 - 状态四态：NORMAL / IN_STRING / IN_LINE_COMMENT / IN_BLOCK_COMMENT；
@@ -18,8 +18,12 @@ PureCode 去注释引擎
   行尾注释剥离后去除尾部空白。
 """
 
+import re
+from dataclasses import dataclass, field
 from enum import Enum, auto
 
+from .literals import BACKTICK, JAVASCRIPT, literal_strategy
+from .markup import Markup, enabled as markup_enabled
 from .models import (
     FIELD_BLOCK_COMMENTS,
     FIELD_DOCSTRINGS,
@@ -28,6 +32,10 @@ from .models import (
     FIELD_NESTED_BLOCK,
     FIELD_STRING_DELIMITERS,
 )
+from .operation import checkpoint
+from .python_cleaner import clean_python, standard_python
+
+SCAN_STEP = 4096
 
 
 class _State(Enum):
@@ -47,23 +55,14 @@ class _StripSession:
     避免 if-elif 长链与布尔标志堆砌。
     """
 
-    def __init__(self, rule: dict) -> None:
-        """
-        编译规则为按长度降序的记号表（最长匹配优先）
-
-        Args:
-            rule: 生效语言规则（须已通过 models.validate_rule）
-        """
-        self._string_delims = sorted(
-            rule[FIELD_STRING_DELIMITERS], key=len, reverse=True)
-        self._docstring_delims = sorted(
-            rule.get(FIELD_DOCSTRINGS) or [], key=len, reverse=True)
-        self._line_tokens = sorted(
-            rule[FIELD_LINE_COMMENTS], key=len, reverse=True)
-        self._block_pairs = sorted(
-            rule[FIELD_BLOCK_COMMENTS], key=lambda pair: len(pair[0]), reverse=True)
-        self._escape = rule[FIELD_ESCAPE_CHAR]
-        self._nested = bool(rule[FIELD_NESTED_BLOCK])
+    def __init__(self, rule: dict, clean, remove_blank: bool = False) -> None:
+        """编译已校验的规则，将同类记号按长度降序排列。"""
+        self._template_depths = []
+        self._uncertain = False
+        self._special_chars, self._literal = literal_strategy(rule)
+        if markup_enabled(rule):
+            self._special_chars, self._literal = "<{", Markup(rule, clean, remove_blank)
+        self._prepare(rule)
         self._state = _State.NORMAL
         self._string_end = ""
         self._block_start = ""
@@ -74,16 +73,32 @@ class _StripSession:
         self._had_comment = False
         self._source = ""
 
-    def run(self, source: str) -> str:
-        """
-        执行剥离扫描
+    def _prepare(self, rule: dict) -> None:
+        self._string_delims = sorted(
+            rule[FIELD_STRING_DELIMITERS], key=len, reverse=True)
+        self._docstring_delims = sorted(
+            rule.get(FIELD_DOCSTRINGS) or [], key=len, reverse=True)
+        self._line_tokens = sorted(
+            rule[FIELD_LINE_COMMENTS], key=len, reverse=True)
+        self._block_pairs = sorted(
+            rule[FIELD_BLOCK_COMMENTS], key=lambda pair: len(pair[0]), reverse=True)
+        self._escape = rule[FIELD_ESCAPE_CHAR]
+        self._nested = bool(rule[FIELD_NESTED_BLOCK])
+        self._js = rule["name"] in JAVASCRIPT
+        self._php = rule["name"] == "PHP"
+        self._separate = rule["name"] not in ("CSS", "SCSS") and any(start == "/*" for start, _ in self._block_pairs)
+        markers = [*self._docstring_delims, *self._string_delims, *self._line_tokens]
+        triggers = "".join(token[0] for token in markers + [pair[0] for pair in self._block_pairs])
+        self._next = re.compile("[" + re.escape(triggers + self._special_chars + "\n{}") + "]")
 
-        Args:
-            source: 源码文本
+    @property
+    def unfinished(self) -> bool:
+        """未闭合的语法结构需要保留原文以待复核。"""
+        return bool(self._template_depths) or self._uncertain or self._state in {
+            _State.IN_BLOCK_COMMENT, _State.IN_STRING}
 
-        Returns:
-            剥离注释后的文本（行尾统一为 \n）
-        """
+    def run(self, source: str, remove_blank_lines: bool = False) -> str:
+        """逐字符扫描，只在字符串外移除空行。"""
         self._source = source
         handlers = {
             _State.NORMAL: self._step_normal,
@@ -91,11 +106,16 @@ class _StripSession:
             _State.IN_LINE_COMMENT: self._step_in_line_comment,
             _State.IN_BLOCK_COMMENT: self._step_in_block_comment,
         }
-        index = 0
+        index = next_check = 0
         while index < len(source):
+            if index >= next_check:
+                checkpoint()
+                next_check = index + SCAN_STEP
             index = handlers[self._state](index)
         if self._line_buf or self._had_comment:
             self._flush_line()
+        if remove_blank_lines:
+            return "\n".join(line for line in self._out_lines if line.strip())
         return "\n".join(self._out_lines)
 
     def _step_normal(self, index: int) -> int:
@@ -103,17 +123,41 @@ class _StripSession:
         if self._source[index] == "\n":
             self._flush_line()
             return index + 1
-        entry_matchers = (
-            self._try_enter_docstring,
-            self._try_enter_string,
-            self._try_enter_line_comment,
-            self._try_enter_block_comment,
-        )
-        for matcher in entry_matchers:
+        if self._template_depths and self._source[index] in "{}":
+            return self._template_brace(index)
+        for matcher in (self._special, self._try_enter_docstring, self._try_enter_string,
+                        self._try_enter_line_comment, self._try_enter_block_comment):
             next_index = matcher(index)
             if next_index is not None:
                 return next_index
-        self._emit(self._source[index])
+        # 普通标识符和空格整段复制，避免对每个字符轮询全部记号。
+        match = self._next.search(self._source, index + 1)
+        end = match.start() if match else len(self._source)
+        self._emit(self._source[index:end])
+        return end
+
+    def _special(self, index: int) -> int | None:
+        """原始字符串、正则表达式和数字分隔符先于通用规则判断。"""
+        if self._source[index] not in self._special_chars:
+            return None
+        match = self._literal(self._source, index)
+        if match is None:
+            return None
+        if match.block_end:
+            return self._enter_block_comment(index, self._source[index:match.end], match.block_end)
+        self._uncertain = self._uncertain or match.unfinished
+        self._emit(self._source[index:match.end] if match.replacement is None else match.replacement)
+        return match.end
+
+    def _template_brace(self, index: int) -> int:
+        """模板表达式的花括号成对计数，字符串内的花括号由字符串态消费。"""
+        char = self._source[index]
+        self._emit(char)
+        self._template_depths[-1] += 1 if char == "{" else -1
+        if not self._template_depths[-1]:
+            self._template_depths.pop()
+            self._state = _State.IN_STRING
+            self._string_end = BACKTICK
         return index + 1
 
     def _try_enter_docstring(self, index: int) -> "int | None":
@@ -163,6 +207,11 @@ class _StripSession:
 
     def _step_in_string(self, index: int) -> int:
         """IN_STRING 态：字符串内容原样保留，处理转义与闭合定界符"""
+        if self._js and self._string_end == BACKTICK and self._source.startswith("${", index):
+            self._template_depths.append(1)
+            self._state = _State.NORMAL
+            self._emit("${")
+            return index + 2
         if self._escape and self._source.startswith(self._escape, index):
             end = min(index + len(self._escape) + 1, len(self._source))
             self._emit(self._source[index:end])  # 转义符与转义字符原样保留
@@ -176,6 +225,9 @@ class _StripSession:
 
     def _step_in_line_comment(self, index: int) -> int:
         """IN_LINE_COMMENT 态：吞掉注释内容，遇换行结束并冲刷该行"""
+        if self._php and self._source.startswith("?>", index):
+            self._state = _State.NORMAL
+            return index
         if self._source[index] == "\n":
             self._flush_line()
             self._state = _State.NORMAL
@@ -198,8 +250,18 @@ class _StripSession:
             self._block_depth -= 1
             if self._block_depth == 0:
                 self._state = _State.NORMAL
+                self._separate_tokens(index + len(self._block_end))
             return index + len(self._block_end)
         return index + 1
+
+    def _separate_tokens(self, end: int) -> None:
+        """C 风格块注释承担分隔作用，避免两个标识符或运算符合并。"""
+        if not self._separate or self._block_start != "/*" or not self._line_buf or end >= len(self._source):
+            return
+        left = self._line_buf[-1][-1]
+        right = self._source[end]
+        if not (left.isspace() or right.isspace() or left in "([{" or right in ",;)]}"):
+            self._emit(" ")
 
     def _match_token(self, tokens: list[str], index: int) -> "str | None":
         """在指定位置按最长匹配优先命中记号表中的任一记号为字符串界定符/单行注释符"""
@@ -233,23 +295,39 @@ class _StripSession:
         self._had_comment = False
 
 
-class CommentStripper:
-    """
-    去注释引擎门面
+@dataclass(frozen=True, slots=True)
+class Cleaned:
+    """清理结果。语法不确定时保留原始文本并明确标记。"""
 
-    对每个源文件创建一次扫描会话执行剥离；纯内存处理，不修改原文件。
-    无匹配规则的文件由调用方决定原样保留或跳过（引擎不处理）。
-    """
+    code: str = field(repr=False)
+    uncertain: bool = False
+
+
+class CommentStripper:
+    """每个文件独立会话。标准 Python 与通用规则均提供一致的预览入口。"""
 
     def strip(self, source: str, rule: dict) -> str:
-        """
-        按语言规则剥离源码注释
+        """按已有纯文本接口移除注释，保留通用规则处理不完整代码片段的语义。"""
+        text = _normalize(source)
+        if standard_python(rule):
+            result = clean_python(text, rule, False)
+            return text if result is None else result
+        return _StripSession(rule, self.process).run(text)
 
-        Args:
-            source: 源码文本
-            rule: 生效语言规则（字段见 function/models.py）
+    def process(self, source: str, rule: dict | None, remove_blank_lines: bool = False) -> Cleaned:
+        """为清单、试跑与导出生成正文，无法可靠完成时返回带复核标记的原文。"""
+        text = _normalize(source)
+        if rule is None:
+            code = "\n".join(line for line in text.split("\n") if line.strip()) if remove_blank_lines else text
+            return Cleaned(code)
+        if standard_python(rule):
+            result = clean_python(text, rule, remove_blank_lines)
+            return Cleaned(text, True) if result is None else Cleaned(result)
+        session = _StripSession(rule, self.process, remove_blank_lines)
+        code = session.run(text, remove_blank_lines)
+        return Cleaned(text, True) if session.unfinished else Cleaned(code)
 
-        Returns:
-            剥离注释后的文本
-        """
-        return _StripSession(rule).run(source)
+
+def _normalize(source: str) -> str:
+    """统一外部试跑与实际读取的换行。"""
+    return source.replace("\r\n", "\n").replace("\r", "\n")
