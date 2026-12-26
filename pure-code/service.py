@@ -9,6 +9,7 @@ from pathlib import Path
 
 from utils.logging_tools import LoggerManager
 
+from .function.document_options import DocumentOptions
 from .function.export_pipeline import ExportPipeline, ProgressCallback
 from .function.manifest import Manifest, ReviewOptions
 from .function.project_scanner import ProjectScanner, ScanResult
@@ -94,7 +95,7 @@ class PureCodeService:
         """检查已选文件并返回仅用于本次会话的正文，规则读取失败时上抛。"""
         report = self._pipeline.inspect(root, ordered_files, options, progress)
         # 在工作线程计算校验值，避免用户点击导出时对整批文本编码。
-        _ = report.revision
+        _ = report.revision, report.metrics
         return report
 
     def run_export(
@@ -105,12 +106,12 @@ class PureCodeService:
         keep_unmatched: bool = True,
         progress: "ProgressCallback | None" = None,
         remove_blank_lines: bool = False, *, options: ReviewOptions | None = None,
-        revision: str = "",
+        revision: str = "", document: DocumentOptions | None = None,
     ) -> dict:
         """按指定文件顺序执行导出流水线（UI 后台任务入口）"""
         return self._pipeline.run(
             root, ordered_files, output_path, keep_unmatched, progress,
-            remove_blank_lines, options=options, revision=revision, require_content=True)
+            remove_blank_lines, options=options, revision=revision, require_content=True, document=document)
 
     def get_rule_store(self) -> RuleStore:
         """获取语言规则存储（语言设置界面读写规则的入口）"""
