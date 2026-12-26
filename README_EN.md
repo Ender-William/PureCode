@@ -1,7 +1,7 @@
 <div align="center">
   <img src="pure-code/icons/icon.png" alt="PureCode Logo" width="128" height="128">
   <h1>PureCode</h1>
-  <p><strong>Strip comments · Arrange file order · Export copyright-ready code documents</strong></p>
+  <p><strong>Strip comments · Arrange file order · Prepare Word documents for review</strong></p>
   <p>
     <img src="https://img.shields.io/badge/version-release.1.0.0-blue" alt="version">
     <img src="https://img.shields.io/badge/license-AGPL--3.0-green" alt="license">
@@ -12,121 +12,104 @@
 
 ## Introduction
 
-When applying for **software copyright registration** in China, the copyright office requires a Word document containing your source code — with **all comments removed**, keeping only the code itself. And when the filing is handled by a third-party agency, you usually **cannot control which source files appear first** in the document.
+**PureCode** is a third-party [InstructionX](https://github.com/KKPIP-Tech/InstructionX) plugin. Select source files, arrange their order, strip comments using language rules and export a Word document for review. One use case is preparing source listings for software copyright registration in China.
 
-**PureCode** is a plugin for the [InstructionX](https://github.com/KKPIP-Tech/InstructionX) framework, built to solve exactly these two pain points:
+This code was tested with **InstructionX Alpha 1.1.4** and its bundled **UIKit alpha-v1.0.4**. The installer reads the exact framework version `alpha.1.1.4` from `IXPlugin.json`. Other versions require separate verification.
 
-1. **Comment stripping**: an extensible, rule-based engine accurately removes line comments, block comments and docstrings (e.g. Python `"""` docstrings) — **without ever modifying your source files**;
-2. **File ordering**: drag and drop to freely arrange the order in which files appear in the exported document, putting your core code up front.
-
-The result is a one-click `{project name}_code.docx` document, ready for copyright application materials.
-
-## Features
-
-![Main Window](pure-code/docs/images/main_window.png)
-
-- **Project scanning**: pick a project directory and all files are scanned recursively, displayed hierarchically in a Tree view;
-- **Coarse file-type filter**: after scanning, all detected file extensions are listed as checkboxes for quick filtering;
-- **Fine-grained file selection**: check individual files or whole directories in the Tree to decide exactly what goes into the document;
-- **Comment-stripping engine**: 9 built-in language rules (Python, C, C++, C#, Java, JavaScript, TypeScript, Go, Rust); string-literal aware, so `//` or `#` inside strings is never touched;
-- **File ordering**: reorder files by dragging or with buttons; custom order takes precedence over default path sorting;
-- **Export progress feedback**: a progress bar tracks both phases (per-file processing → document writing) while the processing log scrolls alongside;
-- **Bilingual UI**: Chinese / English, switching live with the framework language;
-- **Cross-plugin / MCP API**: exposes an `export_code_document` service for headless invocation.
-
-### Coarse File-Type Filter
-
-After scanning, a dialog groups files by extension with counts, supporting select-all / clear:
-
-![File Type Dialog](pure-code/docs/images/file_type_dialog.png)
-
-### File Ordering
-
-![File Order Dialog](pure-code/docs/images/sort_dialog.png)
-
-### Language Settings (Extensible Rules)
-
-The language settings window has two columns: a language list with an "Add Language" button on the left, and the selected language's comment rules and file extensions on the right. Built-in rules can be saved as custom copies, or you can create a brand-new language from scratch:
-
-![Language Settings Dialog](pure-code/docs/images/language_dialog.png)
+> The file format and comment handling are tool options. Check the contents, pagination and required materials before submitting anything. [Official registration measures from China’s National Copyright Administration, in Chinese](https://www.ncac.gov.cn/xxfb/flfg/bmgz/202410/t20241015_869486.html)
 
 ## Installation
 
-The PureCode repository is a standard InstructionX single-plugin repository (with `IXRepo.json` at its root), installed via the framework's built-in one-click GitHub installer:
+The root `IXRepo.json` points to `pure-code/`. In the InstructionX plugin manager, choose the GitHub installation option and enter the repository address.
 
-1. Open InstructionX and go to the "Plugin Management" dialog;
-2. Choose "Install from GitHub" and paste the repository URL:
+```text
+https://github.com/Ender-William/PureCode.git
+```
 
-   ```
-   https://github.com/Ender-William/PureCode.git
-   ```
-
-3. Confirm the installation. The declared `python-docx (>=1.1.0)` dependency is installed automatically by the framework — no manual steps needed.
+Review the plugin name, version and dependencies. InstructionX checks for `python-docx>=1.1.0`. The local development directory is `custom_plugin/pure-code/`. Features depend on the revision installed.
 
 ## Usage
 
-1. **Select a project directory**: click "Select Project Directory" on the toolbar and pick the project root;
-2. **Coarse-filter file types**: in the dialog that pops up, check the extensions to include;
-3. **Fine-tune the selection**: check exactly the files you want in the file tree on the left;
-4. **Arrange the order (optional)**: click "Arrange File Order" and drag files into place; in the settings panel on the right you can toggle "Remove blank lines" and "Keep files without a matching rule as-is";
-5. **Export**: click "Start Export", confirm the save path (default file name `{project name}_code.docx`), and wait for the progress bar to finish.
+![Main window](pure-code/docs/images/main_window.png)
 
-## Custom Language Rules
+1. Click **Select Project Directory**. The scanner skips common directories such as `.git`, `node_modules`, `.venv`, `build` and `dist`. If the background service is busy, retry later. Cancelling the file type dialog, selecting an empty directory or encountering a scan failure preserves your current selection and order.
+2. Choose extensions, then check individual files or directories in the tree. **All types start selected.** Consider clearing the list first and selecting only source types. Watch for files without an extension, configuration files, binaries, third-party code and earlier exports.
+3. Click **Adjust File Order** to drag files, move them up or down, or restore the default order. Each directory lists files first and then visits subdirectories. Both groups use case-insensitive name sorting. Custom order lives in the current view and resets when a new project loads.
+4. Check the two switches. The UI initially keeps unmatched files and removes blank lines. Turn off **Remove blank lines** if multiline strings or spacing matter. Turn off **Keep files without a matching language rule as-is** to skip unmatched files.
+5. Click **Export** and choose a `.docx` path, preferably outside the project. The default name is `{project name}_code.docx`. The log tracks file processing and document generation. After the completion message, check skipped files and open the result for review.
 
-Rules added or edited in the language settings are persisted as JSON objects with the following fields:
+### File type selection
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `name` | string | Language name (required, unique) |
-| `extensions` | string[] | Associated file extensions (required; normalized to lowercase with a leading dot) |
-| `line_comments` | string[] | Line comment tokens, e.g. `//`, `#` (at least one of line/block comments required) |
-| `block_comments` | [string, string][] | Block comment start/end pairs, e.g. `["/*", "*/"]` |
-| `string_delimiters` | string[] | String delimiters, e.g. `"`, `'` (protects string contents from stripping) |
-| `docstrings` | string[] | Docstring delimiters, e.g. `"""` (stripped via a line-start heuristic) |
-| `escape_char` | string | String escape character, defaults to `\` |
-| `nested_block` | bool | Whether block comments can nest (e.g. Rust), defaults to `false` |
+![File type dialog](pure-code/docs/images/file_type_dialog.png)
 
-Custom rules are stored in the plugin's private data area (DataProvider) and persist with framework data — reinstalling the plugin does not lose them.
+### File order
 
-## The Exported Document
+![File order dialog](pure-code/docs/images/sort_dialog.png)
 
-- **File name**: `{project name}_code.docx` by default (the project name is the selected directory's name);
-- **Layout**: A4 pages with the project name as the document title;
-- **File blocks**: each file appears under its relative path as a heading, followed by its comment-free code in Consolas monospace;
-- **Source safety**: all stripping happens in memory — **no source file is ever written back or modified**.
+### Language settings
 
-## Known Limitations
+The nine built-in languages are Python, C, C++, C#, Java, JavaScript, TypeScript, Go and Rust. The Chinese and English UI follows the framework language or the language chosen for this plugin.
 
-- Python docstrings are stripped via a **line-start heuristic** (`"""`/`'''` at the start of a line, preceded only by indentation, is treated as a doc comment); the trade-off is that bare triple-quoted string expressions at line start are stripped as well (lexically indistinguishable from docstrings), while multi-line strings in assignment/argument positions are unaffected;
-- Custom file order lives in memory only and resets when a new directory is selected;
-- No automatic page/line trimming for copyright templates (e.g. "first 60 pages"); the document contains the full code of all checked files.
+![Language settings](pure-code/docs/images/language_dialog.png)
+
+Edit an existing built-in rule and click **Save** to override it. You can restore the built-in settings later. For a new language, choose a distinct name and separate tokens with spaces. Click **Save** in the form to apply your edits. The bottom OK and Cancel buttons close the dialog. They do not revert saved changes.
+
+User settings override rules with the same name. If multiple rules claim an extension, the first matching rule wins. The framework stores overrides under the private `language_rule_overrides` key for the plugin UUID. The UI and API read the latest saved settings for each operation. One export uses one snapshot throughout. Without a data service or plugin UUID, changes remain local to the current instance. Removing data during uninstall or changing the UUID can make earlier settings unavailable.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | Language name, trimmed when saved |
+| `extensions` | string[] | Required extensions, normalized to lowercase with leading dots |
+| `line_comments` | string[] | Line markers such as `//` or `#` |
+| `block_comments` | [string, string][] | Start and end pairs such as `["/*", "*/"]`. Configure at least one type of comment |
+| `string_delimiters` | string[] | Delimiters that protect common string literals |
+| `docstrings` | string[] | Docstring delimiters recognized at the start of a line after optional indentation |
+| `escape_char` | string | Escape character, a backslash by default |
+| `nested_block` | bool | Whether block comments can nest, off by default |
+
+## Output and safeguards
+
+- The A4 document uses the project name as its title, relative paths as section headings and Consolas for code. The export includes the full selection without cropping to a page limit.
+- Processing takes place in memory. The output must be distinct from every input, including aliases for the same file. Uncheck a previous report inside the project before updating it. Only an existing regular `.docx` file can be replaced.
+- PureCode writes a temporary file in the destination directory, flushes it and verifies the Word package before replacement. It stops if it detects an intervening change or if no code remains to replace an existing document. A failed write or replacement leaves the old result in place. Close Word if it is using the document, then retry. Avoid concurrent writes to the same destination.
+- With no matching files, a first export can still produce a document with just a project title. The file count includes empty files and files with no text after processing. Check the contents before sharing.
+
+## Known limitations
+
+- The engine uses lexical rules. A triple-quoted Python argument on its own line can be mistaken for a docstring. Inline C/C++ block comments between tokens, JavaScript regular expressions and raw strings in some languages can be misinterpreted. Removing blank lines also affects the inside of multiline strings.
+- Decoding tries UTF-8 and then GB18030. Unreadable or undecodable files appear in the skipped list. Files that decode successfully but contain characters invalid in XML may stop the whole export. Prefer known text source types.
+- Review the selected file types, blank lines and actual page layout for each project. See the [functional review with examples, in Chinese](pure-code/docs/reviews/2026-12-26-product-review.md).
 
 ## Public API
 
-The plugin exposes a service via `service_api` (automatically registered as a cross-plugin API and synced as an MCP tool):
+The framework registers two methods through `service_api`. They can also be exposed through the framework’s MCP bridge when configured. Automated export scans the directory independently and uses the default order. The current tree selection and manual sorting apply to the UI only.
 
 ```python
-export_code_document(
-    project_dir: str,                 # project directory
-    output_path: str,                 # output .docx path
-    extensions: list[str] | None,     # restrict to extensions; None means all
-    remove_blank_lines: bool = False, # strip blank lines
-) -> dict  # {output_path, file_count, skipped, unmatched}
+def list_supported_languages() -> list[dict]: ...
+
+def export_code_document(
+    project_dir: str,
+    output_path: str,
+    extensions: list[str] | None = None,
+    remove_blank_lines: bool = False,
+) -> dict: ...
 ```
 
-## Development & Testing
+- `list_supported_languages` returns copies of the effective rules. A built-in language retains its `builtin` flag after an override.
+- Use lowercase extensions with leading dots, such as `[".py", ".pyi"]`. With `extensions=None` all scanned files participate, including files without a matching rule. The API keeps blank lines by default.
+- Successful results contain `output_path`, `file_count`, `skipped` and `unmatched`. The last two lists contain relative paths. Unmatched files can still be included.
+- Direct service calls raise `OutputConflictError` (a `ValueError` subclass) for unsafe destinations, `RuleStorageError` for rule storage failures, and `OSError` for file system errors. The framework’s `call_plugin_method` wraps execution errors in `RuntimeError`.
 
-- Branch convention: `dev` is a pure development branch; pytest test code lives only on the `test` branch;
-- Run tests from the framework repository root (on a branch that contains the test code):
+## Development and testing
 
-  ```powershell
-  .venv\Scripts\python.exe -m pytest custom_plugin/test/ -q
-  ```
+The `dev` branch contains source and documentation. The `test` branch contains the pytest suite. With the plugin on `test`, run the following command from the framework root.
 
-- Requirements and design documents (Chinese): `pure-code/docs/req/2026-09-07/` (PRD / SPEC).
+```powershell
+.venv\Scripts\python.exe -m pytest custom_plugin/test/ -q --tb=short -p no:cacheprovider -W error
+```
+
+See the [original requirements and design](pure-code/docs/req/2026-09-07/), [Alpha 1.1.4 migration and output safeguards](pure-code/docs/req/2026-12-26/), [verification notes](pure-code/docs/reviews/2026-12-26-verification.md) and [functional review](pure-code/docs/reviews/2026-12-26-product-review.md) in Chinese.
 
 ## License
 
-This project is open-sourced under [GNU AGPL v3](LICENSE).
-
-**Author**: William_Kuang
+Released under the [GNU AGPL v3](LICENSE). Written by William_Kuang.
