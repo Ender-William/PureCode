@@ -8,16 +8,15 @@ from PySide6.QtWidgets import QHBoxLayout, QPlainTextEdit, QStackedWidget, QWidg
 from InstructionX_UIKit import T
 from InstructionX_UIKit.components import Card, ProgressBar, Spinner, Switch
 
-from .controls import Caption, Elided, Tool
+from .controls import Caption, Elided, IconTool, Tool
 from .review_panel import ReviewPanel
 
 LOG_BLOCKS = 600
-LOG_HEIGHT = 112
 BAR_WIDTH = 122
 
 
 class SettingsPanel(Card):
-    """提供清单、全局清理开关、后台任务反馈和可折叠日志。"""
+    """提供清单、全局清理开关、后台任务反馈和可切换日志。"""
 
     options_changed = Signal()
 
@@ -31,7 +30,7 @@ class SettingsPanel(Card):
         self._keep_switch = Switch(checked=True, size="sm", parent=self)
         self._blank_label = Caption(self)
         self._blank_switch = Switch(checked=True, size="sm", parent=self)
-        self.recheck = Tool("refresh", self, "text")
+        self.recheck = IconTool("refresh", self)
         self._progress_label = Elided(self, 12)
         self._progress_bar = ProgressBar(0, parent=self)
         self._log_toggle = Tool("terminal", self, "text", "sm")
@@ -49,11 +48,19 @@ class SettingsPanel(Card):
         self.body_layout().addLayout(self._status_row())
         self._log_view.setReadOnly(True)
         self._log_view.setMaximumBlockCount(LOG_BLOCKS)
-        self._log_view.setFixedHeight(LOG_HEIGHT)
-        self._log_view.hide()
+        self.pages.addWidget(self._log_view)
         self._log_toggle.setCheckable(True)
-        self._log_toggle.toggled.connect(self._log_view.setVisible)
-        self.body_layout().addWidget(self._log_view)
+        self._log_toggle.toggled.connect(self._select_page)
+
+    def _select_page(self, logs: bool) -> None:
+        """日志和检查清单共用空间，避免小窗口中的表格被压缩。"""
+        self.set_title(self._tr("settings", "log_title") if logs else self._tr("review", "title"))
+        self.pages.setCurrentWidget(self._log_view if logs else self.review)
+        self._log_toggle.setText(self._tr("workspace", "back" if logs else "logs"))
+
+    def show_review(self) -> None:
+        """检查结果变化后展示清单，并保留可回看的日志。"""
+        self._log_toggle.setChecked(False)
 
     def _build_tools(self) -> None:
         self.tools = QWidget(self)
@@ -75,7 +82,6 @@ class SettingsPanel(Card):
         for label, switch in ((self._blank_label, self._blank_switch), (self._keep_label, self._keep_switch)):
             row.addWidget(switch)
             row.addWidget(label)
-            row.addSpacing(T("space.2"))
             switch.toggled.connect(self.options_changed)
         row.addStretch(1)
 
@@ -153,17 +159,15 @@ class SettingsPanel(Card):
 
     def retranslate(self) -> None:
         """刷新开关、进度、清单和日志的可访问文字。"""
-        self.set_title(self._tr("review", "title"))
         self._keep_label.setText(self._tr("settings", "keep_unmatched"))
         self._blank_label.setText(self._tr("settings", "remove_blank_lines"))
         self._keep_switch.setAccessibleName(self._keep_label.text())
         self._blank_switch.setAccessibleName(self._blank_label.text())
         self._progress_bar.setAccessibleName(self._tr("settings", "progress_title"))
-        self._log_toggle.setText(self._tr("workspace", "logs"))
+        self._select_page(self._log_toggle.isChecked())
         self._log_view.setAccessibleName(self._tr("settings", "log_title"))
         self.template.setText(self._tr("word", "layout"))
         self.preview.setText(self._tr("word", "preview"))
         self.preview.setToolTip(self._tr("page", "tip"))
-        self.recheck.setToolTip(self._tr("workspace", "recheck"))
-        self.recheck.setAccessibleName(self.recheck.toolTip())
+        self.recheck.describe(self._tr("workspace", "recheck"))
         self.review.retranslate()

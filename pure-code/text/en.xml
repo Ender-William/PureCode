@@ -44,7 +44,7 @@
   <group name="settings">
     <text key="title">Processing</text>
     <text key="keep_unmatched">Keep unknown files</text>
-    <text key="remove_blank_lines">Remove blank lines</text>
+    <text key="remove_blank_lines">Strip blank lines</text>
     <text key="progress_title">Progress</text>
     <text key="log_title">Processing Log</text>
   </group>
@@ -163,6 +163,7 @@
     <text key="status">{count} files selected</text>
     <text key="locate">Show in tree</text>
     <text key="logs">Log</text>
+    <text key="back">Back to list</text>
   </group>
   <group name="review">
     <text key="title">Export list</text>
@@ -186,7 +187,7 @@
     <text key="auto_encode">Auto detect</text>
     <text key="no_issues">No flagged files</text>
     <text key="none">No code to export. Adjust the selection or file options.</text>
-    <text key="confirm">Check the flagged rows, then click Export Word again to write included files only.</text>
+    <text key="confirm">Check the flagged items, then choose Preview or Export Word again to use only the included files.</text>
     <text key="clean">Ready</text>
     <text key="filter">Filter paths</text>
     <text key="selected">File action</text>

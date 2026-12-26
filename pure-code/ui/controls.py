@@ -7,7 +7,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QLabel, QSizePolicy
 
 from InstructionX_UIKit import T, ThemeManager
-from InstructionX_UIKit.components import Button, LineEdit
+from InstructionX_UIKit.components import Button, IconButton, LineEdit
 from InstructionX_UIKit.icons import get_icon, get_pixmap
 
 ICON_SIZE = 16
@@ -42,6 +42,24 @@ class Tool(Button):
     def _sync(self) -> None:
         self.setText(self._action.text())
         self.setEnabled(self._action.isEnabled())
+
+
+class IconTool(IconButton):
+    """仅显示图标的方形工具按钮，悬停与读屏均可获知用途。"""
+
+    def __init__(self, icon: str, parent=None) -> None:
+        super().__init__(shape="circle", parent=parent)
+        self._name = icon
+        ThemeManager.instance().theme_changed.connect(self._refresh)
+        self._refresh()
+
+    def _refresh(self) -> None:
+        self.setIcon(get_icon(self._name, self.iconSize().width(), color=T("color.text.secondary")))
+
+    def describe(self, text: str) -> None:
+        """同步鼠标悬停和辅助技术的操作名称。"""
+        self.setToolTip(text)
+        self.setAccessibleName(text)
 
 
 class Search(LineEdit):

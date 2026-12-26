@@ -9,7 +9,7 @@ from InstructionX_UIKit import T, ThemeManager
 from InstructionX_UIKit.components import Card, Tree
 from InstructionX_UIKit.icons import get_icon
 
-from .controls import Caption, Search, Tool
+from .controls import Elided, IconTool, Search, Tool
 
 PATH_SEPARATOR = "/"
 PATH_ROLE = Qt.ItemDataRole.UserRole
@@ -34,9 +34,9 @@ class FileTreePanel(Card):
         self._tree = Tree(checkable=True, parent=self)
         self._tree.setUniformRowHeights(True)
         self._tree.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
-        self._stats = Caption(self, 12)
+        self._stats = Elided(self, 12)
         self._search = Search(self)
-        self.filter = Tool("filter", self, "text")
+        self.filter = IconTool("filter", self)
         self.order = Tool("sort", self, "text")
         self._pending = QTimer(self, singleShot=True, interval=0)
         self._query = QTimer(self, singleShot=True, interval=SEARCH_DELAY_MS)
@@ -47,8 +47,8 @@ class FileTreePanel(Card):
     def _build_ui(self) -> None:
         """标题右侧放置全选、清除与类型筛选。"""
         extra = QWidget(self)
-        self.select_all = Tool("check-square", extra, "text", "sm")
-        self.clear_all = Tool("erase", extra, "text", "sm")
+        self.select_all = IconTool("check-square", extra)
+        self.clear_all = IconTool("erase", extra)
         tools = QHBoxLayout(extra)
         tools.setContentsMargins(0, 0, 0, 0)
         tools.setSpacing(0)
@@ -134,8 +134,7 @@ class FileTreePanel(Card):
                  (self.select_all, self._tr("tree", "select_visible")),
                  (self.clear_all, self._tr("tree", "clear_visible")))
         for tool, hint in pairs:
-            tool.setToolTip(hint)
-            tool.setAccessibleName(hint)
+            tool.describe(hint)
         self._update_stats()
 
     def locate(self, relative: str) -> None:
@@ -204,5 +203,5 @@ class FileTreePanel(Card):
         self.checked_changed.emit()
 
     def _update_stats(self) -> None:
-        self._stats.setText(self._tr("tree", "stats", checked=len(self._checked), total=len(self._paths))
+        self._stats.display(self._tr("tree", "stats", checked=len(self._checked), total=len(self._paths))
                             if self._paths else self._tr("tree", "empty_hint"))
