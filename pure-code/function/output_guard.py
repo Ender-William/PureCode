@@ -13,6 +13,8 @@ class OutputConflictError(ValueError):
 
     SOURCE = "输出与输入为同一文件，请另选保存位置或从输入中移除该文件。"
     TARGET = "目标已存在且不是普通 .docx 文件，请选择新的 .docx 路径。"
+    CHANGED = "目标文件在导出期间发生变化，请核对后重试或另存为新文件。"
+    EMPTY = "没有可导出的正文，已保留原文档，请检查勾选、筛选条件和读取日志。"
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +48,18 @@ class OutputTarget:
             return
         if not stat.S_ISREG(self.original.st_mode) or self.path.suffix.lower() != DOCX_SUFFIX:
             raise OutputConflictError(OutputConflictError.TARGET)
+
+    def check_unchanged(self) -> None:
+        """若目标被创建、移除、替换或修改则抛出 OutputConflictError，查询失败抛出 OSError。"""
+        current = self.inspect(self.path).original
+        if self.original is None and current is None:
+            return
+        if self.original is None or current is None:
+            raise OutputConflictError(OutputConflictError.CHANGED)
+        if not os.path.samestat(self.original, current):
+            raise OutputConflictError(OutputConflictError.CHANGED)
+        if self.original.st_size != current.st_size or self.original.st_mtime_ns != current.st_mtime_ns:
+            raise OutputConflictError(OutputConflictError.CHANGED)
 
     def _same_file(self, source: Path) -> bool:
         """比较文件身份以识别硬链接和指向目标的输入链接，缺失输入沿用跳过语义。"""

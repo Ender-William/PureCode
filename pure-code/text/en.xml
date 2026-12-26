@@ -40,7 +40,9 @@
     <text key="fail_title">Export Failed</text>
     <text key="input_conflict">The output matches a selected input file. Choose another destination or uncheck that file before exporting.</text>
     <text key="unsafe_target">The destination is already in use. Only regular .docx files can be replaced. Choose a new .docx path.</text>
-    <text key="fail_msg">An error occurred during export: {error}. Check whether the output path is writable, or see the log for details.</text>
+    <text key="target_changed">The destination changed during export. Check the file before trying again or save to a new path.</text>
+    <text key="empty_overwrite">No code remains to export. The existing document was kept. Check the selection, language rules and processing log.</text>
+    <text key="fail_msg">Export failed: {error}. Close any app using the document, check the destination and available disk space, then try again. See the log for details.</text>
   </group>
   <group name="task">
     <text key="submit_rejected">The background service is busy or stopped. The task did not start. Please try again later.</text>

@@ -52,7 +52,7 @@ class PureCodeService:
         extensions 限定扩展名（None 表示全部），remove_blank_lines 控制是否移除空行。
         返回 output_path、file_count、skipped、unmatched 组成的字典。目录无效抛出
         NotADirectoryError，规则读取失败抛出 RuleStorageError，写入失败抛出 OSError。
-        目标与输入相同或覆盖非普通 .docx 文件时抛出 OutputConflictError（ValueError 子类）。
+        冲突、目标变动、覆盖非普通 .docx 或用空正文覆盖时抛出 OutputConflictError（ValueError 子类）。
         """
         scan = self._scanner.scan(project_dir)
         files = scan.files

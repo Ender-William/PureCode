@@ -83,7 +83,7 @@ class PureCodePluginInfo(IPluginInfo):
             },
             "output_path": {
                 "type": "string", "required": True,
-                "description": "输出 .docx 路径，不能与输入重合，仅可替换普通 .docx 文件",
+                "description": "输出 .docx 路径，须与输入分开。仅可用非空正文替换未变动的普通 .docx 文件",
             },
             "extensions": {
                 "type": "array", "required": False, "default": None,

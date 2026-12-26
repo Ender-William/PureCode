@@ -53,7 +53,7 @@ class ExportPipeline:
         """
         self._rule_store = rule_store
         self._stripper = stripper or CommentStripper()
-        self._exporter = exporter or DocxExporter()
+        self._exporter = exporter or DocxExporter(logger=logger)
         self._logger = logger
 
     def run(
@@ -73,7 +73,7 @@ class ExportPipeline:
         if remove_blank_lines:
             blocks = [FileBlock(item.relative_path, _drop_blank_lines(item.code)) for item in blocks]
         self._report_progress(progress, "", len(ordered_files), len(ordered_files))
-        self._write_document(target.path, project.name, blocks, progress)
+        self._write_document(target, project.name, blocks, progress)
         return {"output_path": str(output_path), "file_count": len(blocks),
                 "skipped": skipped, "unmatched": unmatched}
 
@@ -91,12 +91,18 @@ class ExportPipeline:
             raise
 
     def _write_document(
-        self, output_path: str | Path, project_name: str, blocks: list[FileBlock],
+        self, target: OutputTarget, project_name: str, blocks: list[FileBlock],
         progress: ProgressCallback | None,
     ) -> None:
         """写文档阶段按已收集的文件块数报告进度，current 为空串。"""
-        self._exporter.write(output_path, project_name, blocks,
-                             progress=self._write_progress_hook(progress))
+        try:
+            target.check_unchanged()
+            self._exporter.write(target.path, project_name, blocks,
+                                 progress=self._write_progress_hook(progress))
+        except (OutputConflictError, OSError) as exc:
+            if self._logger is not None:
+                self._logger.error(MODULE_NAME, f"导出文档失败：{target.path}（{exc}）")
+            raise
         self._report_progress(progress, "", len(blocks), len(blocks))
 
     def _collect_blocks(

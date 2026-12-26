@@ -40,7 +40,9 @@
     <text key="fail_title">导出失败</text>
     <text key="input_conflict">保存位置与选中的输入文件重合。请选择其他路径，或先取消勾选这份文件再导出。</text>
     <text key="unsafe_target">该位置已有文件、文件夹或链接。只能替换普通 .docx 文件，请另选新的 .docx 路径。</text>
-    <text key="fail_msg">导出过程中发生错误：{error}。请检查输出路径是否可写，或查看日志了解详情。</text>
+    <text key="target_changed">导出期间目标文件发生了变化，已停止写入。请核对目标后重试，或另存为新文件。</text>
+    <text key="empty_overwrite">没有可导出的正文，已保留原文档。请检查文件选择、语言规则和读取日志。</text>
+    <text key="fail_msg">导出失败：{error}。请关闭正在使用目标文档的程序，检查保存路径和磁盘空间后重试。详情请查看日志。</text>
   </group>
   <group name="task">
     <text key="submit_rejected">后台任务系统繁忙或已停止，任务未启动。请稍后重试。</text>

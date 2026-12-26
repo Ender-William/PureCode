@@ -13,6 +13,11 @@ from docx import Document
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
 
+from utils.i_logger import ILogger
+
+from .atomic_output import save_atomically
+from .output_guard import OutputConflictError, OutputTarget
+
 # ===== 排版常量 =====
 CODE_FONT_NAME = "Consolas"
 CODE_FONT_SIZE_PT = 10
@@ -36,25 +41,21 @@ class FileBlock:
 class DocxExporter:
     """docx 文档导出器（python-docx 适配器）"""
 
+    def __init__(self, logger: ILogger | None = None) -> None:
+        """日志器用于暂存清理异常的独立告警。"""
+        self._logger = logger
+
     def write(
-        self,
-        output_path: "str | Path",
-        project_name: str,
-        file_blocks: list[FileBlock],
-        progress: "WriteProgressCallback | None" = None,
+        self, output_path: str | Path, project_name: str, file_blocks: list[FileBlock],
+        progress: WriteProgressCallback | None = None,
     ) -> None:
+        """用项目名与有序文件块生成 Word 文档，按块回调进度，完整写入后替换目标。
+        目标冲突或空正文覆盖已有文档时抛出 OutputConflictError，写入失败抛出 OSError。
         """
-        生成代码 Word 文档（A4 页面，项目名标题 + 逐文件块）
-
-        Args:
-            output_path: 输出文件路径（.docx）
-            project_name: 项目名称（作为文档标题）
-            file_blocks: 有序文件块列表
-            progress: 写入进度回调（逐文件块上报 (索引, 总数)），可为 None
-
-        Raises:
-            OSError: 输出路径不可写
-        """
+        target = OutputTarget.inspect(output_path)
+        target.check_type()
+        if target.original is not None and not any(block.code.strip() for block in file_blocks):
+            raise OutputConflictError(OutputConflictError.EMPTY)
         document = Document()
         self._setup_page(document)
         document.add_heading(project_name, level=0)
@@ -63,7 +64,7 @@ class DocxExporter:
             if progress is not None:
                 progress(index, total)
             self._append_file_block(document, block)
-        document.save(str(output_path))
+        save_atomically(document, target, self._logger)
 
     def _setup_page(self, document: Document) -> None:
         """设置 A4 页面尺寸与页边距"""
