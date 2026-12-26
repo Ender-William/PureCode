@@ -12,8 +12,8 @@
     <text key="start_export">导出 Word</text>
   </group>
   <group name="file_type">
-    <text key="title">选择文件类型</text>
-    <text key="hint">选择要加载的文件类型，稍后可以在文件树中调整。</text>
+    <text key="title">筛选项目文件</text>
+    <text key="hint">选择要载入的类型。稍后可在文件树中调整，也可随时重新筛选。</text>
     <text key="select_all">全选</text>
     <text key="clear_all">清空</text>
     <text key="no_extension">（无扩展名）</text>
@@ -22,6 +22,17 @@
     <text key="recognized">已识别源码</text>
     <text key="need_one">请至少选择一种文件类型</text>
     <text key="summary">已选 {types} 种，共 {files} 个文件</text>
+    <text key="types">文件类型</text>
+    <text key="filtered">{types} 种类型   ·   排除 {excluded} 个   ·   将载入 {remaining} 个文件</text>
+    <text key="empty_filter">所选类型的文件均被排除，请调整类型或规则。</text>
+    <text key="exclude">排除规则</text>
+    <text key="presets">添加常用规则</text>
+    <text key="clear_patterns">清空规则</text>
+    <text key="example">每行一个模式，如 vendor/、*.min.js 或 src/**/test_*.py</text>
+    <text key="rules_hint">每行一条，忽略大小写。以 / 结尾只匹配目录，* 匹配单层，** 可跨目录。</text>
+    <text key="invalid">请使用相对路径，避免 ..、盘符和 ! 前缀。最多 {limit} 条，每条 {length} 个字符。</text>
+    <text key="recount">正在核对排除范围…</text>
+    <text key="preset_hint">添加常见依赖、生成代码以及压缩资源的排除规则。</text>
   </group>
   <group name="tree">
     <text key="stats">已选 {checked} / {total}</text>
@@ -143,7 +154,7 @@
     <text key="step_word_hint">调整版式，生成 Word</text>
     <text key="private">仅在本机处理，源文件保持原样</text>
     <text key="files">项目文件</text>
-    <text key="types">筛选文件类型</text>
+    <text key="types">筛选文件类型与排除规则</text>
     <text key="check">检查文件</text>
     <text key="recheck">重新检查</text>
     <text key="working">正在检查文件…</text>
