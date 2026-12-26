@@ -11,6 +11,7 @@ from pathlib import Path
 from utils.logging_tools import LoggerManager
 
 from .function.document_options import DocumentOptions
+from .function.exclusions import Exclusions
 from .function.export_pipeline import ExportPipeline, ProgressCallback
 from .function.manifest import Manifest, ReviewOptions
 from .function.page_selection import PagePreview, PageRange
@@ -90,9 +91,10 @@ class PureCodeService:
         result.recognized = {ext for ext in result.extension_counts if rules.rule_for_extension(ext)}
         return result
 
-    def filter_files(self, files: list[str], extensions: set[str]) -> list[str]:
-        """按粗选扩展名过滤文件列表（保持顺序）"""
-        return self._scanner.filter_by_extensions(files, extensions)
+    def filter_files(self, files: list[str], extensions: set[str], patterns: tuple[str, ...] = ()) -> list[str]:
+        """按文件类型和当前项目排除条件过滤，保持原始顺序。"""
+        selected = self._scanner.filter_by_extensions(files, extensions)
+        return Exclusions(patterns).remaining(selected) if patterns else selected
 
     def review_files(self, root: str | Path, ordered_files: list[str], options: ReviewOptions,
                      progress: ProgressCallback | None = None) -> Manifest:

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from utils.i_logger import ILogger
 
+from .exclusions import Exclusions
 from .models import normalize_extension
 from .operation import checkpoint
 
@@ -60,24 +61,17 @@ class ProjectScanner:
         """
         self._logger = logger
 
-    def scan(self, root: "str | Path", *, track_changes: bool = False) -> ScanResult:
-        """
-        扫描项目目录
+    def scan(self, root: "str | Path", *, track_changes: bool = False,
+             exclude_patterns: tuple[str, ...] = ()) -> ScanResult:
+        """按默认顺序扫描根目录。可选收集文件元信息或按相对路径模式剪枝。
 
-        Args:
-            root: 项目根目录
-
-        Returns:
-            ScanResult（files 按默认顺序：深度优先、每层名称字母序）
-
-        Raises:
-            NotADirectoryError: root 不是有效目录
+        目录不存在抛出 NotADirectoryError，模式无效抛出 ValueError。
         """
         root_path = Path(root)
         if not root_path.is_dir():
             raise NotADirectoryError(f"无效的项目目录: {root}")
         result = ScanResult(root=str(root_path))
-        self._walk(root_path, result, track_changes)
+        self._walk(root_path, result, track_changes, Exclusions(exclude_patterns))
         self._log_info(f"扫描完成: {root_path}，共 {len(result.files)} 个文件")
         return result
 
@@ -97,26 +91,37 @@ class ProjectScanner:
         names = {normalize_extension(ext) if ext else NO_EXTENSION for ext in selected_extensions}
         return [rel for rel in files if Path(rel).suffix.lower() in names]
 
-    def _walk(self, root_path: Path, result: ScanResult, track_changes: bool) -> None:
+    def _walk(self, root_path: Path, result: ScanResult, track_changes: bool, excluded: Exclusions) -> None:
         """os.walk 自顶向下遍历，目录与文件名就地排序形成默认顺序"""
         for dir_path, dir_names, file_names in os.walk(
             root_path, onerror=self._on_walk_error
         ):
             checkpoint()
-            dir_names[:] = sorted(
-                (name for name in dir_names if name.casefold() not in SKIP_DIR_NAMES
-                 and not (Path(dir_path) / name).is_junction()),
-                key=str.lower,
-            )
+            folder = Path(dir_path)
+            dir_names[:] = self._folders(root_path, folder, dir_names, excluded)
             for file_name in sorted(file_names, key=str.lower):
                 checkpoint()
-                absolute = Path(dir_path) / file_name
+                absolute = folder / file_name
                 relative = absolute.relative_to(root_path).as_posix()
+                if excluded.matches(relative):
+                    continue
                 result.files.append(relative)
                 if track_changes:
                     result.stamps[relative] = self._stamp(absolute)
                 ext = absolute.suffix.lower()
                 result.extension_counts[ext] = result.extension_counts.get(ext, 0) + 1
+
+    @staticmethod
+    def _folders(root: Path, parent: Path, names: list[str], excluded: Exclusions) -> list[str]:
+        """先剪枝再遍历，禁止通过连接点、符号链接或已排除目录向下扫描。"""
+        kept = []
+        for name in names:
+            path = parent / name
+            if name.casefold() in SKIP_DIR_NAMES or path.is_junction() or path.is_symlink():
+                continue
+            if not excluded.matches(path.relative_to(root).as_posix(), directory=True):
+                kept.append(name)
+        return sorted(kept, key=str.lower)
 
     def _stamp(self, path: Path) -> str:
         """仅读尺寸和最后修改时间。无法取元信息时按变化处理。"""
