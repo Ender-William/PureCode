@@ -215,4 +215,38 @@
     <text key="risk">Currently skipped. Inspect the source or explicitly keep the original.</text>
     <text key="uncertain">Could not verify the syntax. Original text retained for review.</text>
   </group>
+  <group name="project">
+    <text key="title">Plans</text>
+    <text key="continue_last">Resume {name}</text>
+    <text key="restore">Restore plan</text>
+    <text key="save">Save plan</text>
+    <text key="other">Choose file types again</text>
+    <text key="last">Last selection</text>
+    <text key="name">Name this selection</text>
+    <text key="overview">{count} selected · {added} added · {missing} missing · {changed} changed</text>
+    <text key="add">Added</text>
+    <text key="missing">Missing</text>
+    <text key="changed">Changed</text>
+    <text key="unchanged">No file changes detected</text>
+    <text key="include_new">Also select new files, including new file types</text>
+    <text key="forget">Forget project</text>
+    <text key="forget_title">Clear saved project</text>
+    <text key="forget_msg">Clear saved selections and plans for this project and pause autosave for this session. Source files and rules will be kept.</text>
+    <text key="forgotten">Saved project cleared. Save a new plan to resume autosave.</text>
+    <text key="saved">Saved plan “{name}”</text>
+    <text key="overwrite">Update plan</text>
+    <text key="confirm_update">Update “{name}” with the current selection?</text>
+    <text key="remove">Delete plan</text>
+    <text key="confirm_remove">Delete plan “{name}”?</text>
+    <text key="delete_done">Plan deleted</text>
+    <text key="memory">Storage unavailable. Plans last only until the plugin closes.</text>
+    <text key="auto">Selections are saved privately. Changes use size and modification time.</text>
+    <text key="bad">Cannot read saved project. Continue without it or clear the old entry in Plans.</text>
+    <text key="error">Could not save the plan. Current choices are unchanged. Try again later.</text>
+    <text key="limit">Enter a valid name. You can keep up to {count} named plans per project.</text>
+    <text key="resume_title">Review project changes</text>
+    <text key="reset_hint">Choose file types again or include new files.</text>
+    <text key="none">No saved plans</text>
+    <text key="restored">Plan restored · {count} files selected</text>
+  </group>
 </texts>

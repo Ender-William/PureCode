@@ -56,6 +56,8 @@ class ProjectHeader(QWidget):
         self.cancel.hide()
         row.addWidget(self.cancel)
         self.rules = Tool("code-brackets", self, "text", "lg")
+        self.plans = Tool("bookmark", self, "text", "lg")
+        row.addWidget(self.plans)
         self.open = Tool("folder", self, size="lg")
         self.export = Tool("download", self, "primary", "lg")
         for button, key in ((self.rules, "language_settings"), (self.open, "select_dir"),
@@ -66,6 +68,8 @@ class ProjectHeader(QWidget):
     def set_project(self, root: str | None) -> None:
         """打开项目后保留项目名并悬停显示完整目录。"""
         self._root = root or ""
+        self.plans.setVisible(bool(root))
+        self.plans.setText(self._tr("project", "title"))
         self.open.setVisible(bool(root))
         self.export.setVisible(bool(root))
         self._project.display(self._root or self._tr("workspace", "subtitle"))
@@ -88,6 +92,8 @@ class Welcome(QWidget):
         self._layout.addWidget(self._label("intro_hint", 14))
         self._layout.addSpacing(T("space.2"))
         self._layout.addWidget(self.open, 0, Qt.AlignmentFlag.AlignCenter)
+        self.resume = Tool("clock-rotate-right", self, "text")
+        self._layout.addWidget(self.resume, 0, Qt.AlignmentFlag.AlignCenter)
         self._layout.addSpacing(T("space.6"))
         self._steps()
         self._layout.addStretch(3)
@@ -120,6 +126,12 @@ class Welcome(QWidget):
         aligned.addWidget(strip, 9)
         aligned.addStretch(1)
         self._layout.addLayout(aligned)
+
+    def recent(self, root: str) -> None:
+        """只在存在上次保存的选择时显示继续操作。"""
+        self.resume.setVisible(bool(root))
+        name = self.resume.fontMetrics().elidedText(Path(root).name, Qt.TextElideMode.ElideMiddle, STEP_WIDTH // 3)
+        self.resume.setText(self._tr("project", "continue_last", name=name))
 
     def retranslate(self) -> None:
         """重取起始页文案。"""

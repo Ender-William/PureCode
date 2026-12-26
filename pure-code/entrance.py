@@ -8,6 +8,7 @@ PureCode 插件入口（胶水层）
 """
 
 from PySide6.QtWidgets import QWidget
+from shiboken6 import isValid
 
 from core.interfaces import PluginServices
 from core.plugin.plugin_interface import IPlugin
@@ -56,7 +57,9 @@ class PureCodePlugin(IPlugin):
         """插件加载完成回调（此时 UI 尚未创建，禁止实例化 QWidget）"""
 
     def on_plugin_unloaded(self) -> None:
-        """插件卸载回调（无 DataProvider 订阅与自持资源，任务由框架统一管理）"""
+        """在宿主释放缓存的控件前保存待写入的项目选择。"""
+        if self._cached_widget is not None and isValid(self._cached_widget):
+            self._cached_widget.flush_project()
 
     def _ensure_service(self) -> None:
         """惰性创建服务门面（需 plugin_id，须在框架完成加载后）"""

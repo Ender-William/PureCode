@@ -215,4 +215,38 @@
     <text key="risk">该文件当前已跳过。可核对原文，或明确选择保留原文。</text>
     <text key="uncertain">无法确认语法，已保留原文供核对。</text>
   </group>
+  <group name="project">
+    <text key="title">项目方案</text>
+    <text key="continue_last">继续处理 {name}</text>
+    <text key="restore">恢复方案</text>
+    <text key="save">保存为方案</text>
+    <text key="other">重新选择文件类型</text>
+    <text key="last">上次选择</text>
+    <text key="name">为当前选择命名</text>
+    <text key="overview">恢复 {count} 个勾选 · 新增 {added} · 缺失 {missing} · 变动 {changed}</text>
+    <text key="add">新增</text>
+    <text key="missing">缺失</text>
+    <text key="changed">变动</text>
+    <text key="unchanged">没有检测到文件增删或修改</text>
+    <text key="include_new">同时勾选新增文件（包括新类型）</text>
+    <text key="forget">忘记此项目</text>
+    <text key="forget_title">清除项目记录</text>
+    <text key="forget_msg">清除此项目的上次选择和命名方案，并在当前会话暂停自动记忆。源文件和语言规则将保留。</text>
+    <text key="forgotten">项目记录已清除。本次会话自动记忆已暂停，保存新方案可恢复。</text>
+    <text key="saved">已保存方案「{name}」</text>
+    <text key="overwrite">更新方案</text>
+    <text key="confirm_update">用当前选择更新“{name}”吗？</text>
+    <text key="remove">删除方案</text>
+    <text key="confirm_remove">删除方案“{name}”吗？</text>
+    <text key="delete_done">方案已删除</text>
+    <text key="memory">存储服务不可用，方案只保留到本次插件关闭。</text>
+    <text key="auto">选择会自动保存到插件私有区。变动按文件大小和修改时间判断。</text>
+    <text key="bad">项目记录无法读取。可以继续操作，也可以在“项目方案”中清除旧记录。</text>
+    <text key="error">保存项目记录失败。当前选择仍然有效，请稍后重试。</text>
+    <text key="limit">请输入有效名称，每个项目最多保留 {count} 个命名方案。</text>
+    <text key="resume_title">核对项目变化</text>
+    <text key="reset_hint">请重新选择文件类型，或确认纳入新增文件。</text>
+    <text key="none">暂无已保存的方案</text>
+    <text key="restored">已恢复方案 · 当前勾选 {count} 个文件</text>
+  </group>
 </texts>

@@ -109,6 +109,10 @@ class FileTreePanel(Card):
             for item in self._directories.values():
                 item.setIcon(0, folder)
 
+    def refiltered(self, files: list[str]) -> set[str]:
+        """仅重新筛选类型时保留原勾选，新纳入的类型默认勾选。"""
+        return self._checked | (set(files) - self._paths.keys())
+
     def checked_count(self) -> int:
         """返回当前勾选数，无需遍历 Qt 节点。"""
         return len(self._checked)
