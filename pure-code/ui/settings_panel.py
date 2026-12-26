@@ -41,8 +41,7 @@ class SettingsPanel(Card):
 
     def _build_ui(self) -> None:
         """合并低频操作，仅在请求查看时展开完整日志。"""
-        self.set_extra(self.recheck)
-        self.recheck.hide()
+        self._build_tools()
         self.options = QWidget(self)
         self._build_switches()
         self.body_layout().addWidget(self.options)
@@ -55,6 +54,17 @@ class SettingsPanel(Card):
         self._log_toggle.setCheckable(True)
         self._log_toggle.toggled.connect(self._log_view.setVisible)
         self.body_layout().addWidget(self._log_view)
+
+    def _build_tools(self) -> None:
+        self.tools = QWidget(self)
+        self.template = Tool("page-edit", self.tools, "text")
+        row = QHBoxLayout(self.tools)
+        row.setSpacing(T("space.1"))
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(self.template)
+        row.addWidget(self.recheck)
+        self.recheck.hide()
+        self.set_extra(self.tools)
 
     def _build_switches(self) -> None:
         row = QHBoxLayout(self.options)
@@ -134,5 +144,7 @@ class SettingsPanel(Card):
         self._progress_bar.setAccessibleName(self._tr("settings", "progress_title"))
         self._log_toggle.setText(self._tr("workspace", "logs"))
         self._log_view.setAccessibleName(self._tr("settings", "log_title"))
-        self.recheck.setText(self._tr("workspace", "recheck"))
+        self.template.setText(self._tr("word", "layout"))
+        self.recheck.setToolTip(self._tr("workspace", "recheck"))
+        self.recheck.setAccessibleName(self.recheck.toolTip())
         self.review.retranslate()
