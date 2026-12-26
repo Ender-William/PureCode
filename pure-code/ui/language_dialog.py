@@ -1,7 +1,7 @@
 """
 PureCode 语言设置对话框
 
-左右两列布局：左列顶部为「添加语言」按钮、下方为语言列表；
+左右两列布局：左列提供添加、检索和试跑；
 右列为所选语言的注释规则与文件扩展名表单（保存/删除/恢复内置默认）。
 仅视图与事件分发；规则校验、合并与持久化经 RuleStore 完成。
 """
@@ -13,7 +13,6 @@ from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
-    QListWidgetItem,
     QSplitter,
     QVBoxLayout,
     QWidget,
@@ -24,7 +23,6 @@ from InstructionX_UIKit.components import (
     Dialog,
     FormLayout,
     LineEdit,
-    ListWidget,
     Message,
     Switch,
 )
@@ -55,6 +53,7 @@ from ..function.rule_text_codec import (
 )
 
 from .controls import Caption, Tool
+from .rule_picker import RulePicker
 from .rule_trial import RuleTrial
 
 # ===== 布局常量 =====
@@ -120,10 +119,11 @@ class LanguageDialog(Dialog):
         add_button = Tool("plus", panel, "primary")
         add_button.setText(self._tr("language", "add"))
         add_button.clicked.connect(self._on_add)
-        self._list = ListWidget(parent=panel)
+        self._picker = RulePicker(self._tr, panel)
+        self._list = self._picker.list
         self._list.currentItemChanged.connect(self._on_selection_changed)
         layout.addWidget(add_button)
-        layout.addWidget(self._list, 1)
+        layout.addWidget(self._picker, 1)
         self._trial_button = Tool("terminal", panel)
         self._trial_button.setText(self._tr("language", "trial"))
         self._trial_button.clicked.connect(self._trial)
@@ -195,24 +195,9 @@ class LanguageDialog(Dialog):
     def _reload_list(self, select_name: "str | None" = None) -> None:
         """列表、标记和表单使用同一份规则，读取失败保留现有内容。"""
         self._snapshot = self._store.snapshot()
-        with QSignalBlocker(self._list):
-            self._list.clear()
-            for rule in self._snapshot.by_name.values():
-                item = QListWidgetItem(self._display_name(rule))
-                item.setData(Qt.ItemDataRole.UserRole, rule[FIELD_NAME])
-                self._list.addItem(item)
-                if rule[FIELD_NAME] == select_name:
-                    self._list.setCurrentItem(item)
+        self._picker.populate(self._snapshot, select_name)
         if select_name and self._selected_name():
             self._edit_current()
-
-    def _display_name(self, rule: dict) -> str:
-        """列表显示名：自定义语言直呼其名，内置语言附标记"""
-        if not rule.get(FIELD_BUILTIN):
-            return rule[FIELD_NAME]
-        if rule[FIELD_NAME] in self._snapshot.overridden:
-            return rule[FIELD_NAME] + self._tr("language", "tag_overridden")
-        return rule[FIELD_NAME] + self._tr("language", "tag_builtin")
 
     def _on_selection_changed(self, current, previous) -> None:
         """未保存时先回退选择，用户确认后再切换表单。"""

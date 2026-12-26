@@ -108,7 +108,8 @@ class ReviewTable(QWidget):
         self._shown = self._filtered[start:start + PAGE_SIZE]
         labels = [self._tr("review", key) for key in COLUMNS]
         with QSignalBlocker(self.table):
-            self.table.set_empty_text(self._tr("review", "no_issues"))
+            key = "no_match" if self.search.text().strip() else "no_issues"
+            self.table.set_empty_text(self._tr("review", key))
             self.table.set_data(labels, [self._cells(row) for row in self._shown])
             self._resize_columns()
             self._paint_states()
