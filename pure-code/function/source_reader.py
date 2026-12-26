@@ -22,6 +22,9 @@ PRIVATE_NAMES = frozenset({
     ".env", ".envrc", ".netrc", ".pypirc", ".npmrc", ".git-credentials", ".plugin_info.json",
     "id_rsa", "id_ed25519", "credentials", "credentials.json", "secrets.json", "config.json",
     "settings.json", "appsettings.json", "local.properties", "wp-config.php", "web.config",
+    ".gitignore", ".gitattributes", ".gitmodules", ".htpasswd", ".npmignore", ".dockerignore",
+    "config.php", "config.xml", "settings.xml", "settings.jsonc", "config.jsonc", "secrets.rb",
+    "config.yml", "config.yaml", "config.toml", "application.yml", "application.properties",
 })
 PRIVATE_SUFFIXES = frozenset({".config", ".ini", ".env", ".pem", ".key", ".p12", ".pfx", ".jks"})
 

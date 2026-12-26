@@ -82,7 +82,8 @@ class _StripSession:
         self._nested = bool(rule[FIELD_NESTED_BLOCK])
         self._special_chars, self._literal = literal_strategy(rule)
         self._js = rule["name"] in JAVASCRIPT
-        self._separate = ("/*" in (pair[0] for pair in self._block_pairs))
+        self._php = rule["name"] == "PHP"
+        self._separate = rule["name"] not in ("CSS", "SCSS") and any(start == "/*" for start, _ in self._block_pairs)
         markers = [*self._docstring_delims, *self._string_delims, *self._line_tokens]
         triggers = "".join(token[0] for token in markers + [pair[0] for pair in self._block_pairs])
         self._next = re.compile("[" + re.escape(triggers + self._special_chars + "\n{}") + "]")
@@ -139,6 +140,8 @@ class _StripSession:
         match = self._literal(self._source, index)
         if match is None:
             return None
+        if match.block_end:
+            return self._enter_block_comment(index, self._source[index:match.end], match.block_end)
         self._uncertain = self._uncertain or match.unfinished
         self._emit(self._source[index:match.end])
         return match.end
@@ -219,6 +222,9 @@ class _StripSession:
 
     def _step_in_line_comment(self, index: int) -> int:
         """IN_LINE_COMMENT 态：吞掉注释内容，遇换行结束并冲刷该行"""
+        if self._php and self._source.startswith("?>", index):
+            self._state = _State.NORMAL
+            return index
         if self._source[index] == "\n":
             self._flush_line()
             self._state = _State.NORMAL

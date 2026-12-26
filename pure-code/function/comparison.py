@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from .comment_stripper import Cleaned, CommentStripper
 from .manifest import Action, Choice, Entry
 from .models import normalize_rule, validate_rule
+from .rule_samples import SAMPLES
 
 # 限制交互式差异计算的最坏开销，大文件改用两栏分页阅读，实际导出仍为完整正文。
 DIFF_CHARS = 48_000
@@ -66,4 +67,7 @@ def example_for(rule: dict) -> str:
         mark = f"{start} note {end}"
     else:
         return ""
+    sample = SAMPLES.get(rule.get("name"), "")
+    if mark in sample:
+        return sample
     return f'{mark}\nvalue = 42   {mark}\n\ntext = "{mark}"\n'
