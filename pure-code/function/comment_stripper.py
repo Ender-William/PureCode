@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 
 from .literals import BACKTICK, JAVASCRIPT, literal_strategy
+from .markup import Markup, enabled as markup_enabled
 from .models import (
     FIELD_BLOCK_COMMENTS,
     FIELD_DOCSTRINGS,
@@ -54,10 +55,13 @@ class _StripSession:
     避免 if-elif 长链与布尔标志堆砌。
     """
 
-    def __init__(self, rule: dict) -> None:
+    def __init__(self, rule: dict, clean, remove_blank: bool = False) -> None:
         """编译已校验的规则，将同类记号按长度降序排列。"""
         self._template_depths = []
         self._uncertain = False
+        self._special_chars, self._literal = literal_strategy(rule)
+        if markup_enabled(rule):
+            self._special_chars, self._literal = "<{", Markup(rule, clean, remove_blank)
         self._prepare(rule)
         self._state = _State.NORMAL
         self._string_end = ""
@@ -80,7 +84,6 @@ class _StripSession:
             rule[FIELD_BLOCK_COMMENTS], key=lambda pair: len(pair[0]), reverse=True)
         self._escape = rule[FIELD_ESCAPE_CHAR]
         self._nested = bool(rule[FIELD_NESTED_BLOCK])
-        self._special_chars, self._literal = literal_strategy(rule)
         self._js = rule["name"] in JAVASCRIPT
         self._php = rule["name"] == "PHP"
         self._separate = rule["name"] not in ("CSS", "SCSS") and any(start == "/*" for start, _ in self._block_pairs)
@@ -143,7 +146,7 @@ class _StripSession:
         if match.block_end:
             return self._enter_block_comment(index, self._source[index:match.end], match.block_end)
         self._uncertain = self._uncertain or match.unfinished
-        self._emit(self._source[index:match.end])
+        self._emit(self._source[index:match.end] if match.replacement is None else match.replacement)
         return match.end
 
     def _template_brace(self, index: int) -> int:
@@ -309,7 +312,7 @@ class CommentStripper:
         if standard_python(rule):
             result = clean_python(text, rule, False)
             return text if result is None else result
-        return _StripSession(rule).run(text)
+        return _StripSession(rule, self.process).run(text)
 
     def process(self, source: str, rule: dict | None, remove_blank_lines: bool = False) -> Cleaned:
         """为清单、试跑与导出生成正文，无法可靠完成时返回带复核标记的原文。"""
@@ -320,7 +323,7 @@ class CommentStripper:
         if standard_python(rule):
             result = clean_python(text, rule, remove_blank_lines)
             return Cleaned(text, True) if result is None else Cleaned(result)
-        session = _StripSession(rule)
+        session = _StripSession(rule, self.process, remove_blank_lines)
         code = session.run(text, remove_blank_lines)
         return Cleaned(text, True) if session.unfinished else Cleaned(code)
 

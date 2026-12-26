@@ -10,6 +10,7 @@ class Literal:
     end: int
     unfinished: bool = False
     block_end: str = ""
+    replacement: str | None = None
 
 
 def bounded(text: str, start: int, marker: str) -> Literal:
