@@ -12,6 +12,7 @@ from utils.logging_tools import LoggerManager
 from .function.export_pipeline import ExportPipeline, ProgressCallback
 from .function.manifest import Manifest, ReviewOptions
 from .function.project_scanner import ProjectScanner, ScanResult
+from .function.project_store import ProjectStore
 from .function.rule_store import RuleStore
 
 MODULE_NAME = "pure-code.service"
@@ -35,6 +36,7 @@ class PureCodeService:
         logger = LoggerManager()
         plugin_dir = Path(__file__).resolve().parent
         self._rule_store = RuleStore(plugin_dir, data_provider, plugin_id, logger)
+        self.projects = ProjectStore(data_provider, plugin_id, logger)
         self._scanner = ProjectScanner(logger)
         self._pipeline = ExportPipeline(self._rule_store, logger=logger)
         self._logger = logger
@@ -78,7 +80,7 @@ class PureCodeService:
 
     def scan_project(self, project_dir: "str | Path") -> ScanResult:
         """扫描项目目录（扩展名统计 + 默认顺序文件列表）"""
-        result = self._scanner.scan(project_dir)
+        result = self._scanner.scan(project_dir, track_changes=True)
         rules = self._rule_store.snapshot()
         result.recognized = {ext for ext in result.extension_counts if rules.rule_for_extension(ext)}
         return result
