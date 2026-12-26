@@ -44,6 +44,7 @@ PureCode 提供一站式的「代码净化与编排导出」能力：
 | F9 | 语言规则管理 | 独立语言设置对话框：左列为「添加」按钮与语言列表，右列为所选语言的注释规则（单行注释符、块注释起止符、字符串界定符、文档字符串界定符）与文件扩展名表单；支持新增自定义语言、修改内置语言（保存为用户覆盖）、恢复内置默认、删除自定义语言；用户规则持久化 |
 | F10 | 主界面布局 | 顶部 Toolbar；下方左右分栏——左侧 Tree（初始固定宽度，向左吸附），右侧为设置区与处理日志区 |
 | F11 | 导出净化选项 | 设置区提供两个开关：「无匹配规则文件原样保留」（默认开启）与「移除空行」（默认开启，导出文档不保留任何空行）；内置 Python 规则默认剥离行首 docstring（`"""`/`'''`） |
+| F12 | 导出进度反馈 | 设置区提供进度条（UIKit ProgressBar）：分两阶段推进——处理文件阶段按文件、生成 Word 文档阶段按文件块；成功完成置绿，失败标红；重新选择目录时归零；处理日志区同步输出逐文件记录 |
 
 ## 4. 非功能需求
 
@@ -80,14 +81,14 @@ PureCode 提供一站式的「代码净化与编排导出」能力：
 - **单插件仓库**：`custom_plugin/` 仓库根放置 `IXRepo.json`（`plugins` 数组仅列出一个插件子目录）；
 - 插件目录名 / 插件 ID：`pure-code`（kebab-case）；
 - 插件显示名称：`PureCode`；
-- 初始版本：`alpha.0.1.0`（开发期自测）。
+- 初始版本：`release.1.0.0`。
 
 ## 6. 描述文件清单
 
 | 文件 | 位置 | 说明 |
 |------|------|------|
 | `IXRepo.json` | `custom_plugin/`（仓库根） | 插件仓库索引，`plugins` 仅含 `pure-code` 一项 |
-| `IXPlugin.json` | `custom_plugin/pure-code/` | 插件描述文件：`id=pure-code`、`version=alpha.0.1.0`、`main=entrance.py`、`dependencies={"python-docx": ">=1.1.0"}`、name/description 采用多语言字典形式 |
+| `IXPlugin.json` | `custom_plugin/pure-code/` | 插件描述文件：`id=pure-code`、`version=release.1.0.0`、`main=entrance.py`、`dependencies={"python-docx": ">=1.1.0"}`、name/description 采用多语言字典形式 |
 
 ## 7. 已知边界（v1 不覆盖）
 

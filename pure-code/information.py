@@ -20,8 +20,8 @@ class PureCodePluginInfo(IPluginInfo):
 
     @property
     def version(self) -> PluginVersion:
-        """插件版本号（开发期自测使用 alpha 类型）"""
-        return PluginVersion.from_string("alpha.0.1.0")
+        """插件版本号"""
+        return PluginVersion.from_string("release.1.0.0")
 
     @property
     def developer(self) -> str:
@@ -99,8 +99,8 @@ class PureCodePluginInfo(IPluginInfo):
 
     @property
     def skill_icon(self) -> PluginIcon:
-        """技能面板图标（相对插件目录的图标文件）"""
-        return PluginIcon.from_file("icons/icon.png")
+        """技能面板图标（SVG 矢量源；icons/icon.png 为 256px 渲染兜底）"""
+        return PluginIcon.from_file("icons/icon.svg")
 
     @property
     def skill_description(self) -> str:
