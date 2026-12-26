@@ -143,6 +143,8 @@
     <text key="result">试跑结果</text>
     <text key="sample_limit">样例最多 {count} 个字符。</text>
     <text key="demo">使用当前表单中的记号，不保存规则或样例。</text>
+    <text key="search">语言名或扩展名</text>
+    <text key="no_match">没有匹配的语言</text>
   </group>
   <group name="workspace">
     <text key="subtitle">源码文档工作区</text>
@@ -195,6 +197,7 @@
     <text key="selected">文件处理</text>
     <text key="source_issue">该文件无法纳入，请检查编码或选择其他文件。</text>
     <text key="complete">检查完成 · 纳入 {count} 个，跳过 {skipped} 个</text>
+    <text key="no_match">没有匹配的路径，请调整搜索或筛选条件。</text>
   </group>
   <group name="issue">
     <text key="outside">项目范围外或链接</text>

@@ -137,12 +137,14 @@
     <text key="save_close">Save and close</text>
     <text key="rename">Rename and save</text>
     <text key="copy_hint">Rule copied. Enter a new name and extensions.</text>
-    <text key="effective">{ext} is handled by {name}</text>
+    <text key="effective">{ext} → {name}</text>
     <text key="trial">Try rule</text>
     <text key="sample">Enter a sample</text>
     <text key="result">Result</text>
     <text key="sample_limit">Use at most {count} characters.</text>
     <text key="demo">Uses the current form. The rule and sample are not saved.</text>
+    <text key="search">Name or extension</text>
+    <text key="no_match">No matching languages</text>
   </group>
   <group name="workspace">
     <text key="subtitle">Source document workspace</text>
@@ -195,6 +197,7 @@
     <text key="selected">File action</text>
     <text key="source_issue">Check the encoding or choose another file.</text>
     <text key="complete">Checked · {count} included, {skipped} skipped</text>
+    <text key="no_match">No paths match the current search and filters.</text>
   </group>
   <group name="issue">
     <text key="outside">Outside project or link</text>

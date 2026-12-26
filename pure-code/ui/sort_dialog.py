@@ -1,6 +1,7 @@
 """UIKit 多选排序，支持搜索、按组移动、恢复默认以及内部拖拽。"""
 
 from functools import partial
+from html import escape
 from typing import Callable
 
 from PySide6.QtCore import QItemSelectionModel, QSignalBlocker, Qt, QTimer
@@ -53,14 +54,22 @@ class SortDialog(Dialog):
         layout.addWidget(hint)
         layout.addWidget(self._search)
         layout.addLayout(self._build_buttons(content))
-        self._list.setMinimumHeight(LIST_MIN_HEIGHT)
-        self._list.setUniformItemSizes(True)
-        self._list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-        self._list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
-        self._list.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self._setup_list()
         layout.addWidget(self._list, 1)
         layout.addWidget(self._stats)
         return content
+
+    def _setup_list(self) -> None:
+        """长路径省略中段，悬停提供完整路径，避免逐项额外初始化。"""
+        self._list.setMinimumHeight(LIST_MIN_HEIGHT)
+        self._list.setUniformItemSizes(True)
+        self._list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self._list.setMouseTracking(True)
+        self._list.itemEntered.connect(lambda item: item.setToolTip(escape(item.text())))
+        self._list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self._list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self._list.setDefaultDropAction(Qt.DropAction.MoveAction)
 
     def _build_buttons(self, parent: QWidget) -> QHBoxLayout:
         row = QHBoxLayout()
