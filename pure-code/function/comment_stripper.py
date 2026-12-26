@@ -18,9 +18,11 @@ PureCode 去注释引擎
   行尾注释剥离后去除尾部空白。
 """
 
+import re
 from dataclasses import dataclass, field
 from enum import Enum, auto
 
+from .literals import BACKTICK, JAVASCRIPT, literal_strategy
 from .models import (
     FIELD_BLOCK_COMMENTS,
     FIELD_DOCSTRINGS,
@@ -29,7 +31,6 @@ from .models import (
     FIELD_NESTED_BLOCK,
     FIELD_STRING_DELIMITERS,
 )
-
 from .operation import checkpoint
 from .python_cleaner import clean_python, standard_python
 
@@ -55,6 +56,8 @@ class _StripSession:
 
     def __init__(self, rule: dict) -> None:
         """编译已校验的规则，将同类记号按长度降序排列。"""
+        self._template_depths = []
+        self._uncertain = False
         self._prepare(rule)
         self._state = _State.NORMAL
         self._string_end = ""
@@ -77,11 +80,18 @@ class _StripSession:
             rule[FIELD_BLOCK_COMMENTS], key=lambda pair: len(pair[0]), reverse=True)
         self._escape = rule[FIELD_ESCAPE_CHAR]
         self._nested = bool(rule[FIELD_NESTED_BLOCK])
+        self._special_chars, self._literal = literal_strategy(rule)
+        self._js = rule["name"] in JAVASCRIPT
+        self._separate = ("/*" in (pair[0] for pair in self._block_pairs))
+        markers = [*self._docstring_delims, *self._string_delims, *self._line_tokens]
+        triggers = "".join(token[0] for token in markers + [pair[0] for pair in self._block_pairs])
+        self._next = re.compile("[" + re.escape(triggers + self._special_chars + "\n{}") + "]")
 
     @property
     def unfinished(self) -> bool:
         """未闭合的语法结构需要保留原文以待复核。"""
-        return self._state in {_State.IN_BLOCK_COMMENT, _State.IN_STRING}
+        return bool(self._template_depths) or self._uncertain or self._state in {
+            _State.IN_BLOCK_COMMENT, _State.IN_STRING}
 
     def run(self, source: str, remove_blank_lines: bool = False) -> str:
         """逐字符扫描，只在字符串外移除空行。"""
@@ -92,10 +102,11 @@ class _StripSession:
             _State.IN_LINE_COMMENT: self._step_in_line_comment,
             _State.IN_BLOCK_COMMENT: self._step_in_block_comment,
         }
-        index = 0
+        index = next_check = 0
         while index < len(source):
-            if index % SCAN_STEP == 0:
+            if index >= next_check:
                 checkpoint()
+                next_check = index + SCAN_STEP
             index = handlers[self._state](index)
         if self._line_buf or self._had_comment:
             self._flush_line()
@@ -108,17 +119,39 @@ class _StripSession:
         if self._source[index] == "\n":
             self._flush_line()
             return index + 1
-        entry_matchers = (
-            self._try_enter_docstring,
-            self._try_enter_string,
-            self._try_enter_line_comment,
-            self._try_enter_block_comment,
-        )
-        for matcher in entry_matchers:
+        if self._template_depths and self._source[index] in "{}":
+            return self._template_brace(index)
+        for matcher in (self._special, self._try_enter_docstring, self._try_enter_string,
+                        self._try_enter_line_comment, self._try_enter_block_comment):
             next_index = matcher(index)
             if next_index is not None:
                 return next_index
-        self._emit(self._source[index])
+        # 普通标识符和空格整段复制，避免对每个字符轮询全部记号。
+        match = self._next.search(self._source, index + 1)
+        end = match.start() if match else len(self._source)
+        self._emit(self._source[index:end])
+        return end
+
+    def _special(self, index: int) -> int | None:
+        """原始字符串、正则表达式和数字分隔符先于通用规则判断。"""
+        if self._source[index] not in self._special_chars:
+            return None
+        match = self._literal(self._source, index)
+        if match is None:
+            return None
+        self._uncertain = self._uncertain or match.unfinished
+        self._emit(self._source[index:match.end])
+        return match.end
+
+    def _template_brace(self, index: int) -> int:
+        """模板表达式的花括号成对计数，字符串内的花括号由字符串态消费。"""
+        char = self._source[index]
+        self._emit(char)
+        self._template_depths[-1] += 1 if char == "{" else -1
+        if not self._template_depths[-1]:
+            self._template_depths.pop()
+            self._state = _State.IN_STRING
+            self._string_end = BACKTICK
         return index + 1
 
     def _try_enter_docstring(self, index: int) -> "int | None":
@@ -168,6 +201,11 @@ class _StripSession:
 
     def _step_in_string(self, index: int) -> int:
         """IN_STRING 态：字符串内容原样保留，处理转义与闭合定界符"""
+        if self._js and self._string_end == BACKTICK and self._source.startswith("${", index):
+            self._template_depths.append(1)
+            self._state = _State.NORMAL
+            self._emit("${")
+            return index + 2
         if self._escape and self._source.startswith(self._escape, index):
             end = min(index + len(self._escape) + 1, len(self._source))
             self._emit(self._source[index:end])  # 转义符与转义字符原样保留
@@ -203,8 +241,18 @@ class _StripSession:
             self._block_depth -= 1
             if self._block_depth == 0:
                 self._state = _State.NORMAL
+                self._separate_tokens(index + len(self._block_end))
             return index + len(self._block_end)
         return index + 1
+
+    def _separate_tokens(self, end: int) -> None:
+        """C 风格块注释承担分隔作用，避免两个标识符或运算符合并。"""
+        if not self._separate or self._block_start != "/*" or not self._line_buf or end >= len(self._source):
+            return
+        left = self._line_buf[-1][-1]
+        right = self._source[end]
+        if not (left.isspace() or right.isspace() or left in "([{" or right in ",;)]}"):
+            self._emit(" ")
 
     def _match_token(self, tokens: list[str], index: int) -> "str | None":
         """在指定位置按最长匹配优先命中记号表中的任一记号为字符串界定符/单行注释符"""
