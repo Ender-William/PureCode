@@ -85,9 +85,9 @@
     <text key="selection">已选 {count} 个，共 {total} 个文件</text>
   </group>
   <group name="language">
-    <text key="title">语言设置</text>
+    <text key="title">语言规则</text>
     <text key="add">添加语言</text>
-    <text key="hint">多个记号以空格分隔；块注释按「起始符 结束符」成对填写，如 /* */；文档字符串界定符仅在行首（前面只有缩进）出现时按注释剥离</text>
+    <text key="hint">多个记号用空格分隔，块注释按起止成对填写。保存立即生效，关闭窗口不会撤销已保存的修改。</text>
     <text key="name">语言名称</text>
     <text key="extensions">文件扩展名</text>
     <text key="line_comments">单行注释符</text>
@@ -95,9 +95,9 @@
     <text key="string_delimiters">字符串界定符</text>
     <text key="docstrings">文档字符串界定符</text>
     <text key="nested_block">支持嵌套块注释</text>
-    <text key="save">保存</text>
+    <text key="save">保存规则</text>
     <text key="delete">删除</text>
-    <text key="restore_default">恢复内置默认</text>
+    <text key="restore_default">恢复内置</text>
     <text key="tag_builtin">（内置）</text>
     <text key="tag_overridden">（内置·已修改）</text>
     <text key="confirm_delete_title">删除语言</text>
@@ -111,6 +111,17 @@
     <text key="storage_error">无法读写语言规则。请稍后重新打开语言设置，核对规则后重试。详情请查看日志。</text>
     <text key="memory_only">存储服务不可用，规则仅在当前界面生效，关闭或重载插件后会丢失。</text>
     <text key="restored">已恢复内置默认</text>
+    <text key="copy">另存为…</text>
+    <text key="duplicate_name">“{name}”已存在。请在列表中选择它进行修改，或换一个名称。</text>
+    <text key="duplicate_ext">{ext} 当前由“{name}”优先处理。请移除重复的扩展名，或先修改该规则。</text>
+    <text key="discard_title">有未保存的修改</text>
+    <text key="discard_prompt">要放弃当前表单的修改吗？返回后可点击“保存规则”。</text>
+    <text key="discard">放弃修改</text>
+    <text key="back">继续编辑</text>
+    <text key="save_close">保存并关闭</text>
+    <text key="rename">重命名并保存</text>
+    <text key="copy_hint">已复制规则内容，请填写新名称和扩展名。</text>
+    <text key="effective">{ext} 的生效规则为 {name}</text>
   </group>
   <group name="workspace">
     <text key="subtitle">源码文档工作区</text>

@@ -14,6 +14,7 @@ from core.interfaces import DataNamespace, IDataProvider
 from utils.i_logger import ILogger
 
 from .models import FIELD_NAME, normalize_rule, validate_rule
+from .rule_edit import edited_rules
 from .rule_snapshot import RuleSnapshot
 
 # ===== 常量 =====
@@ -89,6 +90,17 @@ class RuleStore:
         ]
         overrides.append(normalized)
         self._persist_overrides(overrides)
+        return []
+
+    def save_edit(self, rule: dict, previous: str | None = None) -> list[str]:
+        """保存编辑器表单，previous 指向改名前的规则。无效时返回错误，冲突或存储失败上抛。"""
+        errors = validate_rule(rule)
+        if errors:
+            return errors
+        overrides = self._load_user_overrides()
+        current = RuleSnapshot(self._builtin_rules, overrides)
+        changes = edited_rules(current, overrides, normalize_rule(rule), previous)
+        self._persist_overrides(changes)
         return []
 
     def delete_language(self, name: str) -> bool:
