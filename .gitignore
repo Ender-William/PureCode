@@ -1,5 +1,9 @@
 # Byte-compiled / optimized / DLL files
 __pycache__/
+
+# InstructionX 为每台机器上的安装实例分配身份，分发包不得携带。
+.plugin_info.json
+
 *.py[codz]
 *$py.class
 
