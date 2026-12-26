@@ -55,3 +55,15 @@ def try_rule(rule: dict, sample: str, remove_blank_lines: bool) -> Cleaned:
     if errors or len(sample) > SAMPLE_CHARS:
         raise ValueError("规则无效或样例超长")
     return CommentStripper().process(sample, normalize_rule(rule), remove_blank_lines)
+
+
+def example_for(rule: dict) -> str:
+    """按输入规则构造可替换的本地试跑样例，不读取任何项目文本。"""
+    if rule.get("line_comments"):
+        mark = rule["line_comments"][0] + " note"
+    elif rule.get("block_comments"):
+        start, end = rule["block_comments"][0]
+        mark = f"{start} note {end}"
+    else:
+        return ""
+    return f'{mark}\nvalue = 42   {mark}\n\ntext = "{mark}"\n'

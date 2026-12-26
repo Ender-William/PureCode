@@ -43,6 +43,7 @@ from ..function.models import (
     FIELD_NAME,
     FIELD_NESTED_BLOCK,
     FIELD_STRING_DELIMITERS,
+    validate_rule,
 )
 from ..function.rule_edit import RuleConflict
 from ..function.rule_store import RuleStorageError, RuleStore
@@ -54,6 +55,7 @@ from ..function.rule_text_codec import (
 )
 
 from .controls import Caption, Tool
+from .rule_trial import RuleTrial
 
 # ===== 布局常量 =====
 DIALOG_MIN_WIDTH = 830
@@ -122,6 +124,10 @@ class LanguageDialog(Dialog):
         self._list.currentItemChanged.connect(self._on_selection_changed)
         layout.addWidget(add_button)
         layout.addWidget(self._list, 1)
+        self._trial_button = Tool("terminal", panel)
+        self._trial_button.setText(self._tr("language", "trial"))
+        self._trial_button.clicked.connect(self._trial)
+        layout.addWidget(self._trial_button)
         return panel
 
     def _build_right_panel(self, parent: QWidget) -> QWidget:
@@ -252,6 +258,7 @@ class LanguageDialog(Dialog):
         builtin = self._store.is_builtin(name) if name else False
         overridden = builtin and name in self._snapshot.overridden
         self._save_button.setEnabled(editing)
+        self._trial_button.setEnabled(editing)
         self._copy_button.setEnabled(self._mode == _EditorMode.EDIT_SELECTED)
         self._delete_button.setEnabled(
             self._mode == _EditorMode.EDIT_SELECTED and not builtin)
@@ -290,6 +297,19 @@ class LanguageDialog(Dialog):
         self._changed()
         self._name_edit.setFocus()
         Message.info(self, self._tr("language", "copy_hint"))
+
+    def _trial(self) -> None:
+        """先验证草稿，只把当前表单值传给临时试跑窗口，不修改规则存储。"""
+        rule, error = self._collect_form()
+        errors = validate_rule(rule) if rule else []
+        if error or errors:
+            Message.warning(self, error or self._validation_message(errors))
+            return
+        dialog = RuleTrial(self._tr, rule, self)
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
 
     def _on_save(self) -> None:
         """保存当前编辑。"""
