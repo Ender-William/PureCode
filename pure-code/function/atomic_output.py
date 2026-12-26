@@ -1,4 +1,4 @@
-"""先在目标目录生成完整的 Word 包，成功关闭文件后才替换最终路径。"""
+"""先在目标目录生成完整的文档，成功关闭文件后才替换最终路径。"""
 
 import os
 import time
@@ -25,15 +25,21 @@ RETRY_DELAYS_SECONDS = (0.03, 0.09, 0.18)
 
 def save_atomically(document: Document, target: OutputTarget, logger: ILogger | None) -> None:
     """将排版后的文档写入已检查的目标。冲突抛出 OutputConflictError，写入失败抛出 OSError。"""
+    publish(target, lambda stream: _serialize(document, stream), _verify_package, logger)
+
+
+def publish(target: OutputTarget, write: Callable[[BinaryIO], None],
+            verify: Callable[[BinaryIO], None], logger: ILogger | None) -> None:
+    """对同目录暂存文件执行写入、同步和回读，提交前任一步失败均保留原目标。"""
     temporary: Path | None = None
     try:
         with NamedTemporaryFile(dir=target.path.parent, prefix=TEMP_PREFIX,
                                 suffix=TEMP_SUFFIX, delete=False) as stream:
             temporary = Path(stream.name)
-            _serialize(document, stream)
+            write(stream)
             stream.flush()
             os.fsync(stream.fileno())
-            _verify_package(stream)
+            verify(stream)
         # Windows 替换前必须先释放暂存句柄，避免跨卷复制或先删除旧文件。
         _retry_if_busy(lambda: _replace(temporary, target))
     except BaseException as error:  # 中断时也只清理本次暂存，原异常始终上抛

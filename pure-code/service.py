@@ -5,6 +5,7 @@ PureCode 插件服务层（对外接口门面）
 本层只做编排与委托，业务实现位于 function/ 各模块。
 """
 
+from functools import partial
 from pathlib import Path
 
 from utils.logging_tools import LoggerManager
@@ -12,9 +13,11 @@ from utils.logging_tools import LoggerManager
 from .function.document_options import DocumentOptions
 from .function.export_pipeline import ExportPipeline, ProgressCallback
 from .function.manifest import Manifest, ReviewOptions
+from .function.page_selection import PagePreview, PageRange
 from .function.project_scanner import ProjectScanner, ScanResult
 from .function.project_store import ProjectStore
 from .function.rule_store import RuleStore
+from .function.word_preview import WordPreview
 
 MODULE_NAME = "pure-code.service"
 
@@ -38,6 +41,7 @@ class PureCodeService:
         plugin_dir = Path(__file__).resolve().parent
         self._rule_store = RuleStore(plugin_dir, data_provider, plugin_id, logger)
         self.projects = ProjectStore(data_provider, plugin_id, logger)
+        self._preview = WordPreview(data_provider, plugin_id, logger)
         self._scanner = ProjectScanner(logger)
         self._pipeline = ExportPipeline(self._rule_store, logger=logger)
         self._logger = logger
@@ -112,6 +116,17 @@ class PureCodeService:
         return self._pipeline.run(
             root, ordered_files, output_path, keep_unmatched, progress,
             remove_blank_lines, options=options, revision=revision, require_content=True, document=document)
+
+    def preview_document(self, root: str | Path, files: list[str], options: ReviewOptions,
+                         revision: str, document: DocumentOptions) -> PagePreview:
+        """重新核对正文并调用本机 Word 分页；生成过程不更改上次输出。"""
+        generate = partial(self.run_export, root, files, options=options, revision=revision, document=document)
+        return self._preview.render(generate)
+
+    def save_pages(self, preview: PagePreview, root: str | Path, files: list[str], output: str,
+                   selection: PageRange) -> dict:
+        """将刚刚核对过的固定页面另存为 PDF，返回输出路径、选取页数和完整页数。"""
+        return preview.save(root, files, output, selection, self._logger)
 
     def get_rule_store(self) -> RuleStore:
         """获取语言规则存储（语言设置界面读写规则的入口）"""

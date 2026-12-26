@@ -11,6 +11,8 @@
   "author": "William_Kuang",
   "keywords": ["软著", "代码导出", "comment-stripper", "docx"],
   "dependencies": {
-    "python-docx": ">=1.1.0"
+    "python-docx": ">=1.1.0",
+    "pywin32": ">=311",
+    "pypdf": ">=6.0,<8"
   }
 }
