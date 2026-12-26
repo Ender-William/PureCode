@@ -57,7 +57,8 @@ class PureCodeService:
     ) -> dict:
         """按扫描结果检查或生成 Word。保留前四个参数和旧导出结果。
 
-        preflight_only 只返回无正文的文件清单、估算和 revision，可把 output_path 设为空串。
+        preflight_only 返回不含源码的清单、估算和 revision，可把 output_path 设为空串。
+        empty_files 统计空源文件，files[].empty_kind 区分零字节、仅 BOM、仅空白及处理后无正文。
         options 控制相对路径、排除、取舍、编码与版式。revision 可用于约束正式导出的内容。
         配置或清单无效、输出冲突抛出 ValueError，存储和磁盘错误原样上抛。
         """

@@ -29,6 +29,15 @@ PRIVATE_NAMES = frozenset({
 PRIVATE_SUFFIXES = frozenset({".config", ".ini", ".env", ".pem", ".key", ".p12", ".pfx", ".jks"})
 
 
+class EmptyKind(StrEnum):
+    """区分原文件的三种空内容和按规则清理后才变空的结果。"""
+
+    ZERO_BYTES = "zero_bytes"
+    BOM_ONLY = "bom_only"
+    WHITESPACE = "whitespace"
+    AFTER_CLEANUP = "after_cleanup"
+
+
 class Issue(StrEnum):
     """检查原因码，供翻译和自动化使用，避免日志带出文件正文。"""
 
@@ -59,6 +68,15 @@ class Source:
     size: int = 0
     digest: str = field(default="", repr=False)
 
+    @property
+    def empty_kind(self) -> EmptyKind | None:
+        """只判断成功读取并严格解码的原文。非空字节解码为空时仅有 BOM。"""
+        if self.issue is not None:
+            return None
+        if not self.text:
+            return EmptyKind.BOM_ONLY if self.size else EmptyKind.ZERO_BYTES
+        return EmptyKind.WHITESPACE if self.text.isspace() else None
+
 
 def is_private(path: Path) -> bool:
     """按路径提示潜在私密配置，无法推断任意文件的实际内容。"""
@@ -81,9 +99,16 @@ def decode(data: bytes, path: Path, manual: str = "") -> Source:
     if manual and manual not in MANUAL_ENCODINGS:
         raise ValueError("不支持的文件编码")
     signature = sha256(data).hexdigest()
+    if not data:
+        return Source(digest=signature)
     if data.startswith(BINARY_MARKS):
         issue = Issue.DOCUMENT if path.suffix.casefold() in DOC_SUFFIXES else Issue.BINARY
         return Source(issue=issue, size=len(data), digest=signature)
+    return _decode_text(data, manual, signature)
+
+
+def _decode_text(data: bytes, manual: str, signature: str) -> Source:
+    """尝试候选编码，优先排除无效 XML 字符再判定空白。"""
     for encoding in _encodings(data, manual):
         try:
             text = data.decode(encoding)

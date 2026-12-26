@@ -11,7 +11,7 @@ from .comment_stripper import CommentStripper
 from .manifest import Action, Choice, Entry, Manifest, ReviewOptions
 from .operation import checkpoint
 from .rule_snapshot import RuleSnapshot
-from .source_reader import MAX_BATCH_BYTES, Issue, Source, is_private
+from .source_reader import MAX_BATCH_BYTES, EmptyKind, Issue, Source, is_private
 
 MODULE_NAME = "pure-code.preflight"
 DEPENDENCY_DIRS = frozenset({"vendor", "third_party", "third-party", "thirdparty", "external", "packages"})
@@ -31,9 +31,9 @@ def _warnings(path: Path, rule: dict | None) -> list[Issue]:
     return warnings
 
 
-def _decide(issues: list[Issue], action: Action, keep_unmatched: bool, code: str) -> bool:
+def _decide(issues: list[Issue], action: Action, keep_unmatched: bool, empty: EmptyKind | None) -> bool:
     """空正文始终跳过，自动模式默认避开敏感配置，人工纳入需显式指定。"""
-    if not code.strip():
+    if empty is not None:
         issues.append(Issue.EMPTY)
     if action == Action.EXCLUDE:
         issues.append(Issue.EXCLUDED)
@@ -85,17 +85,29 @@ class Preflight:
         if source.issue:
             return Entry(relative, language, source, "", (source.issue,), False, choice)
         issues = _warnings(path, rule)
+        empty = source.empty_kind
         code = source.text
         if choice.action != Action.ORIGINAL:
-            result = self._stripper.process(code, rule, self._options.remove_blank_lines)
-            code = result.code
-            if result.uncertain:
-                issues.append(Issue.UNCERTAIN)
-        included = _decide(issues, choice.action, self._options.keep_unmatched, code)
-        return Entry(relative, language, source, code, tuple(issues), included, choice, rule)
+            code = self._clean(code, rule, issues, empty)
+            if empty is None and (not code or code.isspace()):
+                empty = EmptyKind.AFTER_CLEANUP
+        included = _decide(issues, choice.action, self._options.keep_unmatched, empty)
+        return Entry(relative, language, source, code, tuple(issues), included, choice, rule, empty)
+
+    def _clean(self, text: str, rule: dict | None, issues: list[Issue], empty: EmptyKind | None) -> str:
+        """空源直接应用空行选项，避免让语法分析把空白误报为异常代码。"""
+        if empty is not None:
+            return "" if self._options.remove_blank_lines else text
+        result = self._stripper.process(text, rule, self._options.remove_blank_lines)
+        if result.uncertain:
+            issues.append(Issue.UNCERTAIN)
+        return result.code
 
     def _log_issues(self, entry: Entry) -> None:
         """日志仅包含相对路径和原因码。"""
         if entry.issues and self._logger:
-            codes = ", ".join(issue.value for issue in entry.issues)
+            reasons = [issue.value for issue in entry.issues]
+            if entry.empty_kind:
+                reasons.append(entry.empty_kind.value)
+            codes = ", ".join(reasons)
             self._logger.warning(MODULE_NAME, f"检查文件 {entry.path}（{codes}）")
