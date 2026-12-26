@@ -36,6 +36,8 @@
     <text key="fail_msg">An error occurred during export: {error}. Check whether the output path is writable, or see the log for details.</text>
   </group>
   <group name="task">
+    <text key="submit_rejected">The background service is busy or stopped. The task did not start. Please try again later.</text>
+    <text key="submit_failed">Could not submit the task: {error}. Try again later and check the logs if the problem persists.</text>
     <text key="scanning">Scanning project directory...</text>
     <text key="scan_done">Scan completed: {total} files found, {loaded} files loaded</text>
     <text key="scan_failed_title">Scan Failed</text>
