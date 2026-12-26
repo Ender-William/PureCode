@@ -10,7 +10,8 @@ from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QHeaderView, QVBox
 from InstructionX_UIKit import T, ThemeManager
 from InstructionX_UIKit.components import Pagination, SegmentedControl, Table
 
-from ..function.manifest import Entry, line_count
+from ..function.manifest import Entry, Manifest, line_count
+from ..function.source_reader import Issue
 from .controls import Search
 
 PAGE_SIZE = 100
@@ -25,7 +26,16 @@ INDEX_STATE = COLUMNS.index("state")
 INDEX_LANGUAGE = COLUMNS.index("language")
 INDEX_ENCODING = COLUMNS.index("encoding")
 FILTER_ISSUES = 1
+FILTER_EMPTY = 2
 PLACEHOLDER = "—"
+
+
+def review_reasons(entry: Entry, tr: Callable) -> list[str]:
+    """将原文为空的具体原因放在首位，仍展示配置、未知类型等其他提示。"""
+    if entry.is_empty_file:
+        other = [tr("issue", reason.value) for reason in entry.issues if reason != Issue.EMPTY]
+        return [tr("issue", entry.empty_kind.value), *other]
+    return [tr("issue", reason.value) for reason in entry.issues]
 
 
 class ReviewTable(QWidget):
@@ -38,6 +48,7 @@ class ReviewTable(QWidget):
         super().__init__(parent)
         self._tr = tr
         self._all = ()
+        self._empty_count = 0
         self._filtered = []
         self._shown = []
         self._path = ""
@@ -74,16 +85,25 @@ class ReviewTable(QWidget):
 
     def retranslate(self) -> None:
         """切换语言时保持过滤和光标位置。"""
-        mode = max(0, self.mode.current())
         self.search.setPlaceholderText(self._tr("review", "filter"))
-        self.mode.set_items([self._tr("review", "all"), self._tr("review", "issues")], emit=False)
-        self.mode.set_current(mode, animate=False, emit=False)
+        self._update_modes()
         self._render()
 
-    def populate(self, entries: tuple[Entry, ...], reset: bool = False) -> None:
-        """呈现新清单，重查同一项目时优先保留正在核对的文件。"""
-        self._all = entries
-        if reset:
+    def _update_modes(self) -> None:
+        """计数始终针对完整清单，搜索只缩小可见行。更新标签后恢复筛选。"""
+        mode = max(0, self.mode.current())
+        label = self._tr("review", "empty_files", count=self._empty_count)
+        self.mode.set_items([self._tr("review", "all"), self._tr("review", "issues"), label], emit=False)
+        self.mode.set_current(mode, animate=False, emit=False)
+        self.mode.setToolTip(self._tr("review", "empty_hint"))
+        self.mode.setAccessibleName(self._tr("review", "scope"))
+
+    def populate(self, report: Manifest | None) -> None:
+        """复用清单统计，复查保留焦点。清单失效时传入 None 以释放原文并重置筛选。"""
+        self._all = report.entries if report else ()
+        self._empty_count = report.empty_files if report else 0
+        self._update_modes()
+        if report is None:
             self._path = ""
             with QSignalBlocker(self.search):
                 self.search.clear()
@@ -92,8 +112,9 @@ class ReviewTable(QWidget):
 
     def _refilter(self) -> None:
         query = self.search.text().strip().casefold()
-        issues = self.mode.current() == FILTER_ISSUES
-        self._filtered = [row for row in self._all if (not issues or row.issues)
+        mode = self.mode.current()
+        self._filtered = [row for row in self._all if (mode != FILTER_ISSUES or row.issues)
+                          and (mode != FILTER_EMPTY or row.is_empty_file)
                           and query in row.path.casefold()]
         index = next((i for i, row in enumerate(self._filtered) if row.path == self._path), 0)
         with QSignalBlocker(self.pager):
@@ -108,8 +129,7 @@ class ReviewTable(QWidget):
         self._shown = self._filtered[start:start + PAGE_SIZE]
         labels = [self._tr("review", key) for key in COLUMNS]
         with QSignalBlocker(self.table):
-            key = "no_match" if self.search.text().strip() else "no_issues"
-            self.table.set_empty_text(self._tr("review", key))
+            self.table.set_empty_text(self._empty_text())
             self.table.set_data(labels, [self._cells(row) for row in self._shown])
             self._resize_columns()
             self._paint_states()
@@ -119,6 +139,11 @@ class ReviewTable(QWidget):
         index = next((i for i, row in enumerate(self._shown) if row.path == self._path), 0)
         self.table.setCurrentCell(index, INDEX_PATH)
         self.table.selectRow(index)
+
+    def _empty_text(self) -> str:
+        if self.search.text().strip():
+            return self._tr("review", "no_match")
+        return self._tr("review", "no_empty" if self.mode.current() == FILTER_EMPTY else "no_issues")
 
     def _resize_columns(self) -> None:
         """主列随可用宽度伸缩，小窗口允许水平滚动。"""
@@ -144,7 +169,7 @@ class ReviewTable(QWidget):
         counts = f"{line_count(entry.source.text)} → {line_count(entry.code)}"
         label = self._tr("review", "written" if entry.included else "omitted")
         if entry.issues:
-            label += " · " + self._tr("issue", entry.issues[0].value)
+            label += " · " + review_reasons(entry, self._tr)[0]
         return [entry.path, entry.language or PLACEHOLDER, entry.source.encoding or PLACEHOLDER,
                 PLACEHOLDER if entry.source.issue else counts, label]
 
@@ -153,7 +178,7 @@ class ReviewTable(QWidget):
         for index, row in enumerate(self._shown):
             state = self.table.item(index, INDEX_STATE)
             state.setForeground(QColor(T("color.warning.hover" if row.issues else "color.success")))
-            reasons = [self._tr("issue", issue.value) for issue in row.issues]
+            reasons = review_reasons(row, self._tr)
             state.setToolTip(" · ".join(reasons))
             self.table.item(index, INDEX_PATH).setToolTip(escape(row.path))
 

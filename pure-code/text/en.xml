@@ -163,7 +163,7 @@
     <text key="recheck">Recheck</text>
     <text key="working">Checking files…</text>
     <text key="ready">Ready to check files</text>
-    <text key="ready_hint">See encoding, line counts and potential issues for each file.</text>
+    <text key="ready_hint">Check for empty files, review encodings and line counts, and see what will be exported.</text>
     <text key="status">{count} files selected</text>
     <text key="locate">Show in tree</text>
     <text key="logs">Log</text>
@@ -182,6 +182,13 @@
     <text key="state">Status</text>
     <text key="all">All</text>
     <text key="issues">Flagged</text>
+    <text key="scope">Filter check results</text>
+    <text key="empty_files">Empty ({count})</text>
+    <text key="empty_hint">Empty files have zero bytes, only a byte order mark (BOM) or only whitespace. See Flagged for files that became empty after cleanup.</text>
+    <text key="empty_source">This file has no source text to compare and will be skipped. Add content and recheck.</text>
+    <text key="all_empty">All selected files are empty. Choose files with content or add source code and recheck.</text>
+    <text key="no_empty">No empty files found in this check.</text>
+    <text key="complete_empty">Checked · {count} included, {skipped} skipped ({empty} empty)</text>
     <text key="written">In</text>
     <text key="omitted">Skip</text>
     <text key="auto">Automatic</text>
@@ -210,7 +217,10 @@
     <text key="control">Invalid controls</text>
     <text key="private">Potential secrets</text>
     <text key="unknown">Unknown type</text>
-    <text key="empty">Empty result</text>
+    <text key="empty">Empty after cleanup</text>
+    <text key="zero_bytes">Empty (0 B)</text>
+    <text key="bom_only">BOM only</text>
+    <text key="whitespace">Whitespace only</text>
     <text key="excluded">Excluded</text>
     <text key="original">Original</text>
     <text key="uncertain">Syntax unclear, original kept</text>

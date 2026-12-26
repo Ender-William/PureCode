@@ -341,6 +341,7 @@ class PureCodeMainWidget(QWidget):
         """应用项目或已确认的方案，重筛时保留交集文件的勾选。"""
         patterns = plan.patterns if plan else patterns
         files = self._service.filter_files(scan.files, selected_extensions, patterns)
+        zero_bytes = None if self._scan is scan else scan.zero_byte_paths
         refilter = self._scan is scan and plan is None
         checked = self._tree_panel.refiltered(files) if refilter else self._bind_project(scan, plan)
         self._memory.patterns = patterns
@@ -348,7 +349,7 @@ class PureCodeMainWidget(QWidget):
         self._scan = scan
         self._extensions = selected_extensions
         self._settings_panel.reset_progress()
-        self._tree_panel.load_files(files, checked, refilter=refilter)
+        self._tree_panel.load_files(files, checked, refilter=refilter, zero_bytes=zero_bytes)
         self._set_state(_UiState.READY)
         self._settings_panel.record("task", "scan_done", total=len(scan.files), loaded=len(files))
 
@@ -410,6 +411,7 @@ class PureCodeMainWidget(QWidget):
             self._review.invalidate()
             self._report_export_failure(error)
             return
+        self._tree_panel.apply_review(result)
         if self._review.show(result, bool(continuation)) and continuation:
             continuation()
 
@@ -422,7 +424,7 @@ class PureCodeMainWidget(QWidget):
             self._start_review(self._on_start_export)
             return
         if not self._review.report.summary()["included"]:
-            Message.warning(self, self._tr("review", "none"))
+            self._review.warn_no_content()
             return
         output_path = self._ask_output_path()
         if output_path:
@@ -436,7 +438,7 @@ class PureCodeMainWidget(QWidget):
             self._start_review(self._preview_pages)
             return
         if not report.summary()["included"]:
-            Message.warning(self, self._tr("review", "none"))
+            self._review.warn_no_content()
             return
         self._set_state(_UiState.EXPORTING)
         self._settings_panel.waiting("loading")

@@ -163,7 +163,7 @@
     <text key="recheck">重新检查</text>
     <text key="working">正在检查文件…</text>
     <text key="ready">选好文件后即可检查</text>
-    <text key="ready_hint">检查将列出每个文件的编码、行数和需要复核的内容。</text>
+    <text key="ready_hint">检查空文件、编码和行数，核对哪些文件会写入文档。</text>
     <text key="status">已选择 {count} 个文件</text>
     <text key="locate">定位到文件树</text>
     <text key="logs">日志</text>
@@ -182,6 +182,13 @@
     <text key="state">状态</text>
     <text key="all">全部</text>
     <text key="issues">仅看提示</text>
+    <text key="scope">筛选检查结果</text>
+    <text key="empty_files">空文件 ({count})</text>
+    <text key="empty_hint">空文件包括零字节、仅含编码标记 (BOM) 或空白的文件。清理后才变空的文件可在“仅看提示”中查看。</text>
+    <text key="empty_source">原文件没有正文，已自动跳过。添加内容后请重新检查。</text>
+    <text key="all_empty">所选文件全部为空。请选择有内容的文件，或补充源码后重新检查。</text>
+    <text key="no_empty">本次检查没有发现空文件。</text>
+    <text key="complete_empty">检查完成 · 纳入 {count} 个，跳过 {skipped} 个，其中空文件 {empty} 个</text>
     <text key="written">纳入</text>
     <text key="omitted">跳过</text>
     <text key="auto">按规则</text>
@@ -211,6 +218,9 @@
     <text key="private">可能含私密配置</text>
     <text key="unknown">未识别语言</text>
     <text key="empty">处理后无正文</text>
+    <text key="zero_bytes">空文件 (0 B)</text>
+    <text key="bom_only">仅含 BOM</text>
+    <text key="whitespace">仅含空白</text>
     <text key="excluded">手动排除</text>
     <text key="original">保留原文</text>
     <text key="uncertain">语法待复核，保留原文</text>

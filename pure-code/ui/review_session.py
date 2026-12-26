@@ -48,6 +48,9 @@ class ReviewSession(QObject):
         if not entry or entry.source.issue:
             Message.warning(self._panel, self._tr("review", "source_issue"))
             return
+        if entry.is_empty_file:
+            Message.info(self._panel, self._tr("review", "empty_source"))
+            return
         model = Comparison(entry, self._panel.is_remove_blank_lines())
         dialog = CompareDialog(self._tr, model, self._panel)
         try:
@@ -80,14 +83,26 @@ class ReviewSession(QObject):
         self._panel.recheck.show()
         self._panel.reset_progress()
         summary = report.summary()
-        self._panel.record("review", "complete", count=summary["included"], skipped=summary["skipped"])
+        self._record_counts(summary, report.empty_files)
         if not summary["included"]:
-            Message.warning(self._panel, self._tr("review", "none"))
+            self.warn_no_content()
             return False
         if requested_export and summary["flagged"]:
             Message.info(self._panel, self._tr("review", "confirm"))
             return False
         return requested_export
+
+    def _record_counts(self, summary: dict, empty: int) -> None:
+        count, skipped = summary["included"], summary["skipped"]
+        if empty:
+            self._panel.record("review", "complete_empty", count=count, skipped=skipped, empty=empty)
+        else:
+            self._panel.record("review", "complete", count=count, skipped=skipped)
+
+    def warn_no_content(self) -> None:
+        """整批源文件为空时提示补充内容并复查，其他情况仍指引核对处理选项。"""
+        all_empty = bool(self.report and self.report.entries and self.report.empty_files == len(self.report.entries))
+        Message.warning(self._panel, self._tr("review", "all_empty" if all_empty else "none"))
 
     def set_enabled(self, idle: bool, selected: bool) -> None:
         """忙碌时冻结筛选与处理方式，空选择时禁用检查。"""
