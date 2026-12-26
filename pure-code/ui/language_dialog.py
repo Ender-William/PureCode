@@ -305,7 +305,7 @@ class LanguageDialog(Dialog):
         if error or errors:
             Message.warning(self, error or self._validation_message(errors))
             return
-        dialog = RuleTrial(self._tr, rule, self)
+        dialog = RuleTrial(self._tr, self._snapshot.for_processing(rule), self)
         try:
             dialog.exec()
         finally:

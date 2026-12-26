@@ -199,6 +199,33 @@
       "string_delimiters": ["\""],
       "escape_char": "\\",
       "nested_block": false
+    },
+    {
+      "name": "HTML",
+      "extensions": [".html", ".htm", ".xhtml"],
+      "line_comments": [],
+      "block_comments": [["<!--", "-->"]],
+      "string_delimiters": [],
+      "escape_char": "\\",
+      "nested_block": false
+    },
+    {
+      "name": "XML",
+      "extensions": [".xml", ".xsl", ".xslt", ".xsd", ".xaml"],
+      "line_comments": [],
+      "block_comments": [["<!--", "-->"]],
+      "string_delimiters": [],
+      "escape_char": "\\",
+      "nested_block": false
+    },
+    {
+      "name": "Vue",
+      "extensions": [".vue"],
+      "line_comments": [],
+      "block_comments": [["<!--", "-->"]],
+      "string_delimiters": [],
+      "escape_char": "\\",
+      "nested_block": false
     }
   ]
 }

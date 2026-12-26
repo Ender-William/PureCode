@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 
+from .markup import bind_languages
 from .models import FIELD_BUILTIN, FIELD_EXTENSIONS, FIELD_NAME, normalize_extension
 
 
@@ -36,4 +37,9 @@ class RuleSnapshot:
 
     def rule_for_extension(self, extension: str) -> dict | None:
         """按扩展名（可省略前导点，忽略大小写）返回快照中的规则，未命中返回 None。"""
-        return self._by_extension.get(normalize_extension(extension))
+        rule = self._by_extension.get(normalize_extension(extension))
+        return self.for_processing(rule) if rule else None
+
+    def for_processing(self, rule: dict) -> dict:
+        """为实际清理或未保存试跑附带同一批嵌入语言的生效规则。"""
+        return bind_languages(rule, self.by_name)

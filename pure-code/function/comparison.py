@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from .comment_stripper import Cleaned, CommentStripper
 from .manifest import Action, Choice, Entry
+from .markup import EMBEDDED, bind_languages
 from .models import normalize_rule, validate_rule
 from .rule_samples import SAMPLES
 
@@ -55,7 +56,8 @@ def try_rule(rule: dict, sample: str, remove_blank_lines: bool) -> Cleaned:
     errors = validate_rule(rule)
     if errors or len(sample) > SAMPLE_CHARS:
         raise ValueError("规则无效或样例超长")
-    return CommentStripper().process(sample, normalize_rule(rule), remove_blank_lines)
+    prepared = bind_languages(normalize_rule(rule), rule.get(EMBEDDED, {}))
+    return CommentStripper().process(sample, prepared, remove_blank_lines)
 
 
 def example_for(rule: dict) -> str:
