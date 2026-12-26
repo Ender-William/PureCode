@@ -249,4 +249,44 @@
     <text key="none">暂无已保存的方案</text>
     <text key="restored">已恢复方案 · 当前勾选 {count} 个文件</text>
   </group>
+  <group name="word">
+    <text key="layout">Word 版式</text>
+    <text key="preview">预览分页</text>
+    <text key="title">Word 文档版式</text>
+    <text key="identity">文档信息</text>
+    <text key="paper">A4 页面</text>
+    <text key="standard">标准</text>
+    <text key="compact">紧凑</text>
+    <text key="software">软件名称</text>
+    <text key="version">版本</text>
+    <text key="header">页眉</text>
+    <text key="footer">页脚</text>
+    <text key="font">代码字体</text>
+    <text key="font_size">字号</text>
+    <text key="line_spacing">行距倍数</text>
+    <text key="project_title">项目标题</text>
+    <text key="file_titles">文件标题</text>
+    <text key="contents">文件目录</text>
+    <text key="contents_title">文件目录</text>
+    <text key="page_numbers">页码与总页数</text>
+    <text key="fields">页眉页脚可用 {name}、{version} 和 {project}，分别代入软件名、版本和目录名。</text>
+    <text key="margin">页边距 · 厘米</text>
+    <text key="margin_top">上</text>
+    <text key="margin_bottom">下</text>
+    <text key="margin_left">左</text>
+    <text key="margin_right">右</text>
+    <text key="layout_check">版式估算</text>
+    <text key="metrics">非空源码 {lines} 行   ·   预计排版 {rows} 行   ·   约 {pages} 页</text>
+    <text key="wrapped">预计每行容纳约 {columns} 个半角字符，{count} 行可能折行。</text>
+    <text key="estimate_hint">请先检查文件以查看估算。实际分页以 Word 预览为准。</text>
+    <text key="actual_hint">按行宽粗估。请通过“预览分页”核对实际页数。</text>
+    <text key="long_sample">长行示例   {path}   ·   第 {line} 行</text>
+    <text key="apply">应用版式</text>
+    <text key="applied">已应用 Word 版式</text>
+    <text key="invalid">版式参数无效，请核对字体、字号、间距和页边距。</text>
+    <text key="bad_saved">已保存的版式不可用，已恢复标准版式。</text>
+    <text key="open">打开文档</text>
+    <text key="folder">打开目录</text>
+    <text key="open_failed">无法打开，请确认文件仍存在，且系统已设置默认打开程序。</text>
+  </group>
 </texts>

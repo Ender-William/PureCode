@@ -37,6 +37,7 @@ from ..function.output_guard import INVALID_PACKAGE, OutputConflictError
 from ..function.project_plan import ProjectPlan
 from ..function.rule_store import RuleStorageError
 from ..service import PureCodeService
+from .delivery import Delivery
 from .file_tree_panel import FileTreePanel
 from .file_type_dialog import FileTypeDialog
 from .jobs import Job, ProgressBatch, percentage
@@ -140,6 +141,9 @@ class PureCodeMainWidget(QWidget):
         """与可用的私有存储关联，合并编辑产生的保存请求。"""
         self._memory = ProjectMemory(self._tr, getattr(self._service, "projects", None),
                                      self._snapshot, self._apply_plan, self)
+        self._delivery = Delivery(self._tr, self._logger, self._memory, self._review, self)
+        self._settings_panel.template.clicked.connect(self._delivery.configure)
+        self._settings_panel.body_layout().addWidget(self._delivery.result)
         self._header.plans.clicked.connect(self._memory.manage)
         self._welcome.resume.clicked.connect(lambda: self._start_scan(self._memory.last))
         self._settings_panel.options_changed.connect(self._memory.schedule)
@@ -336,6 +340,7 @@ class PureCodeMainWidget(QWidget):
 
     def _bind_project(self, scan, plan: ProjectPlan | None) -> set[str] | None:
         self._memory.start(scan, plan)
+        self._delivery.start(scan.root)
         self._review.reset()
         self._custom_order = list(plan.order) if plan else None
         if plan:
@@ -426,6 +431,7 @@ class PureCodeMainWidget(QWidget):
         self._settings_panel.append_log(self._tr("task", "exporting"))
         self._submit_task(
             TASK_NAME_EXPORT, partial(self._service.run_export, options=self._review.options(),
+                                      document=self._delivery.current(),
                                       revision=self._review.report.revision if self._review.report else ""),
             self._on_export_finished,
             args=(self._project_root, files, output_path,
@@ -473,6 +479,7 @@ class PureCodeMainWidget(QWidget):
     def _report_export_success(self, result: dict) -> None:
         """导出成功：记录跳过/无规则清单 + 完成日志 + 弹窗告知"""
         self._memory.output_saved(result["output_path"])
+        self._delivery.result.saved(result["output_path"])
         lines = [self._tr("task", "skipped_item", file=path) for path in result.get("skipped", [])]
         lines += [self._tr("task", "unmatched_item", file=path) for path in result.get("unmatched", [])]
         lines.append(self._tr("task", "export_done", count=result["file_count"], path=result["output_path"]))
@@ -609,6 +616,7 @@ class PureCodeMainWidget(QWidget):
         self._welcome.resume.setEnabled(self._state == _UiState.IDLE)
         self._tree_panel.setEnabled(ready)
         self._review.set_enabled(ready, selected)
+        self._settings_panel.tools.setEnabled(ready)
         for key, action in self._actions.items():
             available = self._state in _ACTION_STATES[key]
             if key in {"start_export", "sort_files"}:
@@ -631,6 +639,7 @@ class PureCodeMainWidget(QWidget):
         self._header.set_project(self._project_root)
         self._tree_panel.retranslate()
         self._settings_panel.retranslate()
+        self._delivery.result.retranslate()
 
     def _on_plugin_language_changed(self, plugin_id: str, _language: str) -> None:
         """本插件语言覆盖变化时重取文案（比对插件 UUID）"""

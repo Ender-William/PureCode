@@ -249,4 +249,44 @@
     <text key="none">No saved plans</text>
     <text key="restored">Plan restored · {count} files selected</text>
   </group>
+  <group name="word">
+    <text key="layout">Layout</text>
+    <text key="preview">Preview</text>
+    <text key="title">Word document layout</text>
+    <text key="identity">Document details</text>
+    <text key="paper">A4 page</text>
+    <text key="standard">Standard</text>
+    <text key="compact">Compact</text>
+    <text key="software">Software</text>
+    <text key="version">Version</text>
+    <text key="header">Header</text>
+    <text key="footer">Footer</text>
+    <text key="font">Code font</text>
+    <text key="font_size">Size</text>
+    <text key="line_spacing">Line spacing</text>
+    <text key="project_title">Project title</text>
+    <text key="file_titles">File headings</text>
+    <text key="contents">File index</text>
+    <text key="contents_title">Files</text>
+    <text key="page_numbers">Page X of Y</text>
+    <text key="fields">Use {name}, {version} and {project} for the software name, version and project folder.</text>
+    <text key="margin">Margins · cm</text>
+    <text key="margin_top">Top</text>
+    <text key="margin_bottom">Bottom</text>
+    <text key="margin_left">Left</text>
+    <text key="margin_right">Right</text>
+    <text key="layout_check">Layout estimate</text>
+    <text key="metrics">{lines} nonempty code lines   ·   ~{rows} printed lines   ·   ~{pages} pages</text>
+    <text key="wrapped">About {columns} narrow characters per line. {count} lines may wrap.</text>
+    <text key="estimate_hint">Check files first. Word preview shows the actual pagination.</text>
+    <text key="actual_hint">Approximation only. Use Preview to check actual Word pagination.</text>
+    <text key="long_sample">Long line   {path}  ·  line {line}</text>
+    <text key="apply">Apply layout</text>
+    <text key="applied">Word layout applied</text>
+    <text key="invalid">Check the font, size, spacing and margins.</text>
+    <text key="bad_saved">Saved layout was invalid. Using standard settings.</text>
+    <text key="open">Open file</text>
+    <text key="folder">Open folder</text>
+    <text key="open_failed">Check that the file still exists and a default application is available.</text>
+  </group>
 </texts>
