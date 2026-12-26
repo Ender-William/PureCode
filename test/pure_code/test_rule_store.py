@@ -1,6 +1,7 @@
 """PureCode 规则存储单元测试（function/rule_store.py）"""
 
 import json
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -50,13 +51,23 @@ def plugin_dir(tmp_path: Path) -> Path:
     return tmp_path
 
 
+@contextmanager
+def _temporary_provider(tmp_path: Path):
+    """在重置单例前关闭该轮测试的临时数据库，断言失败时同样清理。"""
+    DataProvider._instance = None
+    provider = DataProvider(data_dir=str(tmp_path / "db"), data_filename="test.json")
+    try:
+        yield provider
+    finally:
+        provider.close()
+        DataProvider._instance = None
+
+
 @pytest.fixture()
 def data_provider(tmp_path: Path):
     """临时目录的 DataProvider 实例（测试前后重置单例）"""
-    DataProvider._instance = None
-    provider = DataProvider(data_dir=str(tmp_path / "db"), data_filename="test.json")
-    yield provider
-    DataProvider._instance = None
+    with _temporary_provider(tmp_path) as provider:
+        yield provider
 
 
 class TestBuiltinRules:
@@ -114,15 +125,12 @@ class TestUserOverrides:
         assert store.is_overridden("Python") is True
 
     def test_overrides_persist_across_instances(self, plugin_dir, tmp_path):
-        DataProvider._instance = None
-        provider = DataProvider(data_dir=str(tmp_path / "db"), data_filename="test.json")
-        RuleStore(plugin_dir, provider, PLUGIN_ID).save_user_rule(_go_rule())
-        DataProvider._instance = None
-        provider2 = DataProvider(data_dir=str(tmp_path / "db"), data_filename="test.json")
-        store2 = RuleStore(plugin_dir, provider2, PLUGIN_ID)
-        assert store2.is_overridden("Go") is True
-        assert store2.rule_for_extension(".go") is not None
-        DataProvider._instance = None
+        with _temporary_provider(tmp_path) as provider:
+            RuleStore(plugin_dir, provider, PLUGIN_ID).save_user_rule(_go_rule())
+        with _temporary_provider(tmp_path) as provider2:
+            store2 = RuleStore(plugin_dir, provider2, PLUGIN_ID)
+            assert store2.is_overridden("Go") is True
+            assert store2.rule_for_extension(".go") is not None
 
     def test_delete_custom_language(self, plugin_dir, data_provider):
         store = RuleStore(plugin_dir, data_provider, PLUGIN_ID)
