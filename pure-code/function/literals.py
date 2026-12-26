@@ -1,8 +1,10 @@
 """按语言识别特殊字面量，返回完整保留的区间终点，不解析或执行表达式。"""
 
 import re
-from dataclasses import dataclass
 from typing import Callable
+
+from .extended_literals import EXTRA_STRATEGIES
+from .literal_types import Literal, bounded
 
 JAVASCRIPT = frozenset({"JavaScript", "TypeScript"})
 CPP_RAW = re.compile(r'R"([^\s()\\]{0,16})\(')
@@ -18,40 +20,25 @@ DOUBLE_QUOTE = '"'
 BACKTICK = "`"
 
 
-@dataclass(frozen=True, slots=True)
-class Literal:
-    """未闭合时保留余下源码并提示用户复核。"""
-
-    end: int
-    unfinished: bool = False
-
-
-def _bounded(text: str, start: int, marker: str) -> Literal:
-    end = text.find(marker, start)
-    if end < 0:
-        return Literal(len(text), True)
-    return Literal(end + len(marker))
-
-
 def _cpp(text: str, at: int) -> Literal | None:
     """C++ 数字分隔符不开始字符常量，原始字符串按用户定界符结束。"""
     if text[at] == "'" and at and at + 1 < len(text):
         if text[at - 1] in NUMERIC_DIGITS and text[at + 1] in NUMERIC_DIGITS:
             return Literal(at + 1)
     raw = CPP_RAW.match(text, at)
-    return _bounded(text, raw.end(), ")" + raw[1] + '"') if raw else None
+    return bounded(text, raw.end(), ")" + raw[1] + '"') if raw else None
 
 
 def _rust(text: str, at: int) -> Literal | None:
     raw = RUST_RAW.match(text, at)
-    return _bounded(text, raw.end(), '"' + raw[1]) if raw else None
+    return bounded(text, raw.end(), '"' + raw[1]) if raw else None
 
 
 def _csharp(text: str, at: int) -> Literal | None:
     """逐字串以双写引号转义，反斜杠不转义结束引号。"""
     raw = CSHARP_RAW.match(text, at)
     if raw:
-        return _bounded(text, raw.end(), raw[0])
+        return bounded(text, raw.end(), raw[0])
     if not text.startswith(('@"', '@$"'), at):
         return None
     index = text.index('"', at) + 1
@@ -101,11 +88,12 @@ def _javascript(text: str, at: int) -> Literal | None:
 
 def _go(text: str, at: int) -> Literal | None:
     if text[at] == BACKTICK:
-        return _bounded(text, at + 1, BACKTICK)
+        return bounded(text, at + 1, BACKTICK)
     return None
 
 
 SPECIAL = {
+    **EXTRA_STRATEGIES,
     "C++": ("R'", _cpp), "C#": ('@"', _csharp), "Rust": ("r", _rust),
     "Go": (BACKTICK, _go), **{name: ("/", _javascript) for name in JAVASCRIPT},
 }
@@ -116,5 +104,9 @@ def literal_strategy(rule: dict) -> tuple[str, Callable | None]:
     name = rule["name"]
     required = BACKTICK if name == "Go" else DOUBLE_QUOTE
     if required not in rule["string_delimiters"]:
+        return "", None
+    if name == "Lua" and ["--[[", "]]"] not in rule["block_comments"]:
+        return "", None
+    if name in ("Kotlin", "Scala") and '"""' not in rule["string_delimiters"]:
         return "", None
     return SPECIAL.get(name, ("", None))
