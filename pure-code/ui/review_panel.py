@@ -70,7 +70,8 @@ class Decisions(QWidget):
         if entry is None:
             return
         reasons = [self._tr("issue", reason.value) for reason in entry.issues]
-        self.path.display("   ·   ".join([entry.path, *reasons]))
+        metadata = [entry.path, entry.language, entry.source.encoding, *reasons]
+        self.path.display("   ·   ".join(filter(None, metadata)))
         self.action.setCurrentIndex(ACTIONS.index(entry.choice.action))
         self.encoding.setCurrentIndex(ENCODINGS.index(entry.choice.encoding))
 

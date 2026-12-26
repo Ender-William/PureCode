@@ -132,11 +132,11 @@
     <text key="path">Path</text>
     <text key="language">Language</text>
     <text key="encoding">Encoding</text>
-    <text key="count">Before → After</text>
+    <text key="count">Lines</text>
     <text key="state">Status</text>
     <text key="all">All</text>
     <text key="issues">Flagged</text>
-    <text key="written">Include</text>
+    <text key="written">In</text>
     <text key="omitted">Skip</text>
     <text key="auto">Automatic</text>
     <text key="include">Include</text>
@@ -150,18 +150,19 @@
     <text key="filter">Filter paths</text>
     <text key="selected">File action</text>
     <text key="source_issue">Check the encoding or choose another file.</text>
+    <text key="complete">Checked · {count} included, {skipped} skipped</text>
   </group>
   <group name="issue">
     <text key="outside">Outside project or link</text>
     <text key="unreadable">Unreadable</text>
     <text key="large">Over 8 MiB</text>
     <text key="budget">Batch over 64 MiB</text>
-    <text key="document">Existing document</text>
-    <text key="binary">Possible binary</text>
+    <text key="document">Document</text>
+    <text key="binary">Binary file</text>
     <text key="decode">Cannot decode</text>
     <text key="control">Invalid controls</text>
     <text key="private">Potential secrets</text>
-    <text key="unknown">Unknown language</text>
+    <text key="unknown">Unknown type</text>
     <text key="empty">Empty result</text>
     <text key="excluded">Excluded</text>
     <text key="original">Original</text>

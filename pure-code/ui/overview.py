@@ -16,7 +16,8 @@ BRAND_PATH = Path(__file__).resolve().parents[1] / "icons" / "icon.svg"
 BRAND_SIZE = 38
 HERO_SIZE = 68
 STEP_ICON = 26
-STEP_WIDTH = 780
+STEP_WIDTH = 750
+STEP_HEIGHT = 124
 STEPS = (("files", "folder"), ("review", "clipboard-check"), ("word", "multiple-pages"))
 
 
@@ -79,7 +80,7 @@ class Welcome(QWidget):
         self._layout = QVBoxLayout(self)
         self._layout.setSpacing(T("space.3"))
         self._layout.addStretch(2)
-        self._layout.addWidget(_logo(self, HERO_SIZE))
+        self._layout.addWidget(Glyph("submit-document", HERO_SIZE))
         self._layout.addWidget(self._label("intro", 23, True))
         self._layout.addWidget(self._label("intro_hint", 14))
         self._layout.addSpacing(T("space.2"))
@@ -105,12 +106,17 @@ class Welcome(QWidget):
         row.setSpacing(T("layout.gutter"))
         for name, icon in STEPS:
             card = Card(parent=strip)
+            card.setMinimumHeight(STEP_HEIGHT)
             layout = card.body_layout()
             layout.addWidget(Glyph(icon, STEP_ICON))
             layout.addWidget(self._label("step_" + name, 14, True))
             layout.addWidget(self._label("step_" + name + "_hint", 12))
             row.addWidget(card, 1)
-        self._layout.addWidget(strip, 0, Qt.AlignmentFlag.AlignHCenter)
+        aligned = QHBoxLayout()
+        aligned.addStretch(1)
+        aligned.addWidget(strip, 9)
+        aligned.addStretch(1)
+        self._layout.addLayout(aligned)
 
     def retranslate(self) -> None:
         """重取起始页文案。"""

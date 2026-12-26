@@ -1,115 +1,132 @@
-"""
-PureCode 设置与日志面板
-
-右侧区域：导出设置（无规则文件处理方式）与处理日志显示。
-仅视图与事件分发，不含业务逻辑。
-"""
+"""右侧文档工作区。处理选项和日志保持可访问，主要空间留给检查结果。"""
 
 from typing import Callable
 
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QVBoxLayout, QWidget
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QHBoxLayout, QPlainTextEdit, QStackedWidget, QWidget
 
-from InstructionX_UIKit.components import ProgressBar, Switch
+from InstructionX_UIKit import T
+from InstructionX_UIKit.components import Card, ProgressBar, Switch
 
-# ===== 布局常量 =====
-PANEL_MARGIN = 8
-PANEL_SPACING = 6
+from .controls import Caption, Elided, Tool
+from .review_panel import ReviewPanel
+
+LOG_BLOCKS = 600
+LOG_HEIGHT = 112
+BAR_WIDTH = 122
 
 
-class SettingsPanel(QWidget):
-    """右侧设置区与处理日志区"""
+class SettingsPanel(Card):
+    """提供清单、全局清理开关、后台任务反馈和可折叠日志。"""
+
+    options_changed = Signal()
 
     def __init__(self, tr: Callable[..., str], parent=None) -> None:
-        """
-        Args:
-            tr: 取词函数 (group, key, **params) -> str
-            parent: 父控件
-        """
-        super().__init__(parent)
+        super().__init__(parent=parent)
         self._tr = tr
-        self._title_label = QLabel(self)
-        self._keep_label = QLabel(self)
-        self._keep_switch = Switch(checked=True, parent=self)
-        self._blank_label = QLabel(self)
-        self._blank_switch = Switch(checked=True, parent=self)
-        self._progress_label = QLabel(self)
+        self.review = ReviewPanel(tr, self)
+        self.pages = QStackedWidget(self)
+        self.pages.addWidget(self.review)
+        self._keep_label = Caption(self)
+        self._keep_switch = Switch(checked=True, size="sm", parent=self)
+        self._blank_label = Caption(self)
+        self._blank_switch = Switch(checked=True, size="sm", parent=self)
+        self.recheck = Tool("refresh", self, "text")
+        self._progress_label = Elided(self, 12)
         self._progress_bar = ProgressBar(0, parent=self)
-        self._log_title = QLabel(self)
+        self._log_toggle = Tool("terminal", self, "text", "sm")
         self._log_view = QPlainTextEdit(self)
         self._build_ui()
         self.retranslate()
 
+    def _build_ui(self) -> None:
+        """合并低频操作，仅在请求查看时展开完整日志。"""
+        self.set_extra(self.recheck)
+        self.recheck.hide()
+        self.options = QWidget(self)
+        self._build_switches()
+        self.body_layout().addWidget(self.options)
+        self.body_layout().addWidget(self.pages, 1)
+        self.body_layout().addLayout(self._status_row())
+        self._log_view.setReadOnly(True)
+        self._log_view.setMaximumBlockCount(LOG_BLOCKS)
+        self._log_view.setFixedHeight(LOG_HEIGHT)
+        self._log_view.hide()
+        self._log_toggle.setCheckable(True)
+        self._log_toggle.toggled.connect(self._log_view.setVisible)
+        self.body_layout().addWidget(self._log_view)
+
+    def _build_switches(self) -> None:
+        row = QHBoxLayout(self.options)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(T("layout.inline.gap"))
+        for label, switch in ((self._blank_label, self._blank_switch), (self._keep_label, self._keep_switch)):
+            row.addWidget(switch)
+            row.addWidget(label)
+            row.addSpacing(T("space.2"))
+            switch.toggled.connect(self.options_changed)
+        row.addStretch(1)
+
+    def _status_row(self) -> QHBoxLayout:
+        row = QHBoxLayout()
+        row.addWidget(self._progress_label, 1)
+        self._progress_bar.setFixedWidth(BAR_WIDTH)
+        self._progress_bar.hide()
+        row.addWidget(self._progress_bar)
+        row.addWidget(self._log_toggle)
+        return row
+
     def is_keep_unmatched(self) -> bool:
-        """无匹配语言规则的文件是否原样保留（False 则导出时跳过）"""
+        """返回无匹配规则时是否保留可读文件。"""
         return self._keep_switch.isChecked()
 
     def is_remove_blank_lines(self) -> bool:
-        """导出时是否移除代码中的全部空行"""
+        """返回是否移除可安全删除的空白行。"""
         return self._blank_switch.isChecked()
 
     def begin_progress(self) -> None:
-        """开始导出：进度条归零并恢复正常状态色"""
+        """提交新任务时归零。"""
         self._progress_bar.set_status("normal")
         self._progress_bar.setRange(0, 100)
         self._progress_bar.setValue(0)
+        self._progress_bar.show()
 
     def set_progress(self, done: int, total: int) -> None:
-        """刷新进度；total 变化时重设量程（处理阶段 → 写文档阶段切换）"""
-        if total < 1:
-            return
-        if total != self._progress_bar.maximum():
-            self._progress_bar.setRange(0, total)
-        self._progress_bar.setValue(min(done, total))
+        """按当前任务完成比例显示进度。"""
+        if total > 0:
+            self._progress_bar.setValue(min(100, 100 * done // total))
 
     def finish_progress(self, success: bool) -> None:
-        """导出结束：成功则填满并置绿色，失败标红"""
-        if not success:
-            self._progress_bar.set_status("error")
-            return
-        self._progress_bar.setValue(self._progress_bar.maximum())
-        self._progress_bar.set_status("success")
+        """仅完成后填满进度，失败保留已完成的部分。"""
+        if success:
+            self._progress_bar.setValue(self._progress_bar.maximum())
+        self._progress_bar.set_status("success" if success else "error")
 
     def reset_progress(self) -> None:
-        """重置进度条（重新选择项目时调用）"""
+        """项目或清单变动后收起旧进度。"""
         self._progress_bar.set_status("normal")
         self._progress_bar.setValue(0)
+        self._progress_bar.hide()
 
     def append_log(self, text: str) -> None:
-        """追加一行处理日志"""
+        """追加日志，在状态栏同步最后一条摘要。"""
         self._log_view.appendPlainText(text)
+        self._progress_label.display(text.rsplit("\n", 1)[-1])
 
     def clear_log(self) -> None:
-        """清空处理日志"""
+        """清空历史日志与当前摘要。"""
         self._log_view.clear()
+        self._progress_label.display("")
 
     def retranslate(self) -> None:
-        """语言切换：重取全部文案"""
-        self._title_label.setText(self._tr("settings", "title"))
+        """刷新开关、进度、清单和日志的可访问文字。"""
+        self.set_title(self._tr("review", "title"))
         self._keep_label.setText(self._tr("settings", "keep_unmatched"))
         self._blank_label.setText(self._tr("settings", "remove_blank_lines"))
-        self._progress_label.setText(self._tr("settings", "progress_title"))
-        self._log_title.setText(self._tr("settings", "log_title"))
-
-    def _build_ui(self) -> None:
-        """组装设置区、进度条与日志区"""
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(
-            PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN)
-        layout.setSpacing(PANEL_SPACING)
-        progress_row = QHBoxLayout()
-        progress_row.addWidget(self._progress_label)
-        progress_row.addWidget(self._progress_bar, 1)
-        self._log_view.setReadOnly(True)
-        layout.addWidget(self._title_label)
-        layout.addLayout(self._build_switch_row(self._keep_label, self._keep_switch))
-        layout.addLayout(self._build_switch_row(self._blank_label, self._blank_switch))
-        layout.addLayout(progress_row)
-        layout.addWidget(self._log_title)
-        layout.addWidget(self._log_view, 1)
-
-    def _build_switch_row(self, label: QLabel, switch: Switch) -> QHBoxLayout:
-        """组装单行设置项（标签 + 开关）"""
-        row = QHBoxLayout()
-        row.addWidget(label, 1)
-        row.addWidget(switch)
-        return row
+        self._keep_switch.setAccessibleName(self._keep_label.text())
+        self._blank_switch.setAccessibleName(self._blank_label.text())
+        self._progress_bar.setAccessibleName(self._tr("settings", "progress_title"))
+        self._log_toggle.setText(self._tr("workspace", "logs"))
+        self._log_view.setAccessibleName(self._tr("settings", "log_title"))
+        self.recheck.setText(self._tr("workspace", "recheck"))
+        self.review.retranslate()

@@ -3,6 +3,7 @@
 import json
 from dataclasses import dataclass, field
 from enum import StrEnum
+from functools import cached_property
 from hashlib import sha256
 
 from .document_exporter import FileBlock
@@ -62,14 +63,14 @@ class Entry:
         }
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class Manifest:
     """保留有序检查结果，便于导出和原文对照共用同一处理路径。"""
 
     entries: tuple[Entry, ...]
     rule_version: str
 
-    @property
+    @cached_property
     def revision(self) -> str:
         """对路径、内容、规则和结果生成校验值，避免核对后悄悄改用另一份源码。"""
         digest = sha256(self.rule_version.encode())

@@ -78,7 +78,10 @@ class PureCodeService:
 
     def scan_project(self, project_dir: "str | Path") -> ScanResult:
         """扫描项目目录（扩展名统计 + 默认顺序文件列表）"""
-        return self._scanner.scan(project_dir)
+        result = self._scanner.scan(project_dir)
+        rules = self._rule_store.snapshot()
+        result.recognized = {ext for ext in result.extension_counts if rules.rule_for_extension(ext)}
+        return result
 
     def filter_files(self, files: list[str], extensions: set[str]) -> list[str]:
         """按粗选扩展名过滤文件列表（保持顺序）"""
@@ -87,7 +90,10 @@ class PureCodeService:
     def review_files(self, root: str | Path, ordered_files: list[str], options: ReviewOptions,
                      progress: ProgressCallback | None = None) -> Manifest:
         """检查已选文件并返回仅用于本次会话的正文，规则读取失败时上抛。"""
-        return self._pipeline.inspect(root, ordered_files, options, progress)
+        report = self._pipeline.inspect(root, ordered_files, options, progress)
+        # 在工作线程计算校验值，避免用户点击导出时对整批文本编码。
+        _ = report.revision
+        return report
 
     def run_export(
         self,

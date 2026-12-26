@@ -16,10 +16,14 @@ from .controls import Search
 PAGE_SIZE = 100
 ROW_HEIGHT = 32
 MIN_COLUMN_WIDTH = 64
-OTHER_WIDTHS = (75, 82, 98, 160)
+OTHER_WIDTHS = (98, 87, 88, 155)
+NARROW_WIDTH = 560
+COMPACT_WIDTH = 460
 COLUMNS = ("path", "language", "encoding", "count", "state")
 INDEX_PATH = COLUMNS.index("path")
 INDEX_STATE = COLUMNS.index("state")
+INDEX_LANGUAGE = COLUMNS.index("language")
+INDEX_ENCODING = COLUMNS.index("encoding")
 FILTER_ISSUES = 1
 PLACEHOLDER = "—"
 
@@ -123,6 +127,17 @@ class ReviewTable(QWidget):
         header.setSectionResizeMode(INDEX_PATH, QHeaderView.ResizeMode.Stretch)
         for column, width in enumerate(OTHER_WIDTHS, start=1):
             self.table.setColumnWidth(column, width)
+        self._fit_columns()
+
+    def resizeEvent(self, event) -> None:
+        """空间不足时把编码和语言移到下方选中行详情。"""
+        super().resizeEvent(event)
+        self._fit_columns()
+
+    def _fit_columns(self) -> None:
+        if self.table.columnCount():
+            self.table.setColumnHidden(INDEX_ENCODING, self.width() < NARROW_WIDTH)
+            self.table.setColumnHidden(INDEX_LANGUAGE, self.width() < COMPACT_WIDTH)
 
     def _cells(self, entry: Entry) -> list[str]:
         counts = f"{line_count(entry.source.text)} → {line_count(entry.code)}"
