@@ -163,6 +163,7 @@
     <text key="status">已选择 {count} 个文件</text>
     <text key="locate">定位到文件树</text>
     <text key="logs">日志</text>
+    <text key="back">返回清单</text>
   </group>
   <group name="review">
     <text key="title">导出清单</text>
@@ -186,7 +187,7 @@
     <text key="auto_encode">自动编码</text>
     <text key="no_issues">没有需要留意的文件</text>
     <text key="none">没有可导出的正文，请调整选择或处理方式。</text>
-    <text key="confirm">请核对标记项。再次点击「导出 Word」将只写入已纳入的文件。</text>
+    <text key="confirm">请核对标记项。再次点击相应操作时，只会处理已纳入的文件。</text>
     <text key="clean">可导出</text>
     <text key="filter">按路径查找</text>
     <text key="selected">文件处理</text>

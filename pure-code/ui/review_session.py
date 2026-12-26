@@ -68,12 +68,14 @@ class ReviewSession(QObject):
         """放弃已失效的检查结果，保留本项目已明确设置的逐文件选择。"""
         self.report = None
         self._panel.recheck.hide()
+        self._panel.show_review()
         self._panel.review.display(None)
         self._panel.reset_progress()
 
     def show(self, report: Manifest, requested_export: bool) -> bool:
         """渲染结果，仅在没有问题且原操作为导出时继续进入保存对话框。"""
         self.report = report
+        self._panel.show_review()
         self._panel.review.display(report)
         self._panel.recheck.show()
         self._panel.reset_progress()

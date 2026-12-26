@@ -10,7 +10,7 @@ from InstructionX_UIKit.components import ComboBox
 
 from ..function.manifest import Action, Choice, Entry, Manifest
 from ..function.source_reader import MANUAL_ENCODINGS
-from .controls import Caption, Elided, Glyph, Tool
+from .controls import Caption, Elided, Glyph, IconTool, Tool
 from .review_table import ReviewTable
 
 METRICS = (("included", "success"), ("lines", "text.primary"),
@@ -18,7 +18,8 @@ METRICS = (("included", "success"), ("lines", "text.primary"),
 ACTIONS = tuple(Action)
 ENCODINGS = ("", *MANUAL_ENCODINGS)
 EMPTY_ICON_SIZE = 48
-CHOICE_WIDTH = 122
+CHOICE_WIDTH = 120
+COMPARE_TEXT_WIDTH = 400
 
 
 class Decisions(QWidget):
@@ -35,7 +36,7 @@ class Decisions(QWidget):
         self.path = Elided(self, 12)
         self.action = ComboBox(parent=self)
         self.encoding = ComboBox(parent=self)
-        self.focus_file = Tool("search", self, "text")
+        self.focus_file = IconTool("search", self)
         self.compare = Tool("eye", self)
         self._build()
         self.action.activated.connect(self._apply)
@@ -48,6 +49,7 @@ class Decisions(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.path)
         self.row = QHBoxLayout()
+        self.row.setSpacing(T("space.1"))
         self.row.addWidget(self.action)
         self.row.addWidget(self.encoding)
         self.row.addStretch(1)
@@ -63,10 +65,19 @@ class Decisions(QWidget):
         self.encoding.set_items([self._tr("review", "auto_encode"), *MANUAL_ENCODINGS])
         self.action.setAccessibleName(self._tr("review", "selected"))
         self.encoding.setAccessibleName(self._tr("review", "encoding"))
-        self.compare.setText(self._tr("compare", "preview"))
-        self.focus_file.setToolTip(self._tr("workspace", "locate"))
-        self.focus_file.setAccessibleName(self.focus_file.toolTip())
+        self.compare.setToolTip(self._tr("compare", "preview"))
+        self.compare.setAccessibleName(self.compare.toolTip())
+        self.focus_file.describe(self._tr("workspace", "locate"))
+        self._fit_actions()
         self.select(self._entry)
+
+    def resizeEvent(self, event) -> None:
+        """窄屏收起对照按钮文字，为处理方式和编码留足空间。"""
+        super().resizeEvent(event)
+        self._fit_actions()
+
+    def _fit_actions(self) -> None:
+        self.compare.setText(self.compare.toolTip() if self.width() >= COMPARE_TEXT_WIDTH else "")
 
     def select(self, entry: Entry | None) -> None:
         """载入选中行的处理方式与完整风险原因。"""
