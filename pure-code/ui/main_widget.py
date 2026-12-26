@@ -348,6 +348,10 @@ class PureCodeMainWidget(QWidget):
             return self._tr("export", "input_conflict")
         if error == OutputConflictError.TARGET:
             return self._tr("export", "unsafe_target")
+        if error == OutputConflictError.CHANGED:
+            return self._tr("export", "target_changed")
+        if error == OutputConflictError.EMPTY:
+            return self._tr("export", "empty_overwrite")
         return None
 
     def _ordered_checked_files(self) -> list[str]:
