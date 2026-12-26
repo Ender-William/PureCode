@@ -7,6 +7,7 @@ from functools import cached_property
 from hashlib import sha256
 
 from .document_exporter import FileBlock
+from .layout_estimate import LineMetrics
 from .source_reader import Issue, Source
 
 
@@ -80,6 +81,15 @@ class Manifest:
             digest.update(item.source.digest.encode())
             digest.update(sha256(item.code.encode()).digest())
         return digest.hexdigest()
+
+    @cached_property
+    def metrics(self) -> LineMetrics:
+        """只对已纳入文件统计一次，版式面板调参时直接复用。"""
+        metrics = LineMetrics()
+        for item in self.entries:
+            if item.included:
+                metrics.add(item.path, item.code)
+        return metrics
 
     def blocks(self) -> list[FileBlock]:
         """依原顺序构造已确认的 Word 正文块。"""

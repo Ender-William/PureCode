@@ -13,6 +13,7 @@ from utils.i_logger import ILogger
 
 from .comment_stripper import CommentStripper
 from .document_exporter import DocxExporter, FileBlock
+from .document_options import DocumentOptions
 from .manifest import Manifest, ReviewOptions
 from .operation import checkpoint
 from .output_guard import OutputConflictError, OutputTarget
@@ -68,7 +69,7 @@ class ExportPipeline:
         self, root: str | Path, ordered_files: list[str], output_path: str | Path,
         keep_unmatched: bool = True, progress: ProgressCallback | None = None,
         remove_blank_lines: bool = False, *, options: ReviewOptions | None = None,
-        revision: str = "", require_content: bool = False,
+        revision: str = "", require_content: bool = False, document: DocumentOptions | None = None,
     ) -> dict:
         """检查后写入有序清单，路径冲突、检查失效或强制正文为空时中止。"""
         project = Path(root)
@@ -80,7 +81,7 @@ class ExportPipeline:
         blocks = report.blocks()
         if require_content and not blocks and target.original is None:
             raise ValueError(NO_CONTENT)
-        self._write_document(target, project.name, blocks, progress)
+        self._write_document(target, project.name, blocks, progress, document)
         return report.result(str(output_path))
 
     @staticmethod
@@ -103,13 +104,13 @@ class ExportPipeline:
 
     def _write_document(
         self, target: OutputTarget, project_name: str, blocks: list[FileBlock],
-        progress: ProgressCallback | None,
+        progress: ProgressCallback | None, options: DocumentOptions | None,
     ) -> None:
         """写文档阶段按已收集的文件块数报告进度，current 为空串。"""
         try:
             target.check_unchanged()
             self._exporter.write(target.path, project_name, blocks,
-                                 progress=self._write_progress_hook(progress))
+                                 progress=self._write_progress_hook(progress), options=options, target=target)
         except (OutputConflictError, OSError) as exc:
             if self._logger is not None:
                 self._logger.error(MODULE_NAME, f"导出文档失败：{target.path}（{exc}）")
