@@ -1,7 +1,7 @@
 <div align="center">
   <img src="pure-code/icons/icon.png" alt="PureCode Logo" width="128" height="128">
   <h1>PureCode</h1>
-  <p><strong>Strip comments · Arrange file order · Prepare Word documents for review</strong></p>
+  <p><strong>Select sources · Compare cleaned code · Prepare Word and PDF documents</strong></p>
   <p>
     <img src="https://img.shields.io/badge/version-release.1.0.0-blue" alt="version">
     <img src="https://img.shields.io/badge/license-AGPL--3.0-green" alt="license">
@@ -12,7 +12,7 @@
 
 ## Introduction
 
-**PureCode** is a third-party [InstructionX](https://github.com/KKPIP-Tech/InstructionX) plugin. Select source files, arrange their order, strip comments using language rules and export a Word document for review. One use case is preparing source listings for software copyright registration in China.
+**PureCode** is a third-party [InstructionX](https://github.com/KKPIP-Tech/InstructionX) plugin. Select source files, arrange their order, strip comments using language rules and compare the result before exporting a Word document. Preview pagination with local Word and save selected pages as a PDF. One use case is preparing source listings for software copyright registration in China.
 
 This code was tested with **InstructionX Alpha 1.1.4** and its bundled **UIKit alpha-v1.0.4**. The installer reads the exact framework version `alpha.1.1.4` from `IXPlugin.json`. Other versions require separate verification.
 
@@ -26,35 +26,42 @@ The root `IXRepo.json` points to `pure-code/`. In the InstructionX plugin manage
 https://github.com/Ender-William/PureCode.git
 ```
 
-Review the plugin name, version and dependencies. InstructionX checks for `python-docx>=1.1.0`. The local development directory is `custom_plugin/pure-code/`. Features depend on the revision installed.
+Check the selected revision and its dependencies. `IXPlugin.json` declares `python-docx>=1.1.0`, `pywin32>=311` and `pypdf>=6.0,<8`. The local development path is `custom_plugin/pure-code/`. Features installed from GitHub depend on the chosen remote revision.
 
-## Usage
+- **Full DOCX export** works without Microsoft Word.
+- **Actual pagination and PDF export** require a working, activated copy of Microsoft Word for Windows. The layout panel can estimate lines and pages even without Word.
 
-![Main window](pure-code/docs/images/main_window.png)
+## From project to document
 
-1. Click **Select Project Directory**. The scanner skips common directories such as `.git`, `node_modules`, `.venv`, `build` and `dist`. If the background service is busy, retry later. Cancelling the file type dialog, selecting an empty directory or encountering a scan failure preserves your current selection and order.
-2. Choose extensions, then check individual files or directories in the tree. **All types start selected.** Consider clearing the list first and selecting only source types. Watch for files without an extension, configuration files, binaries, third-party code and earlier exports.
-3. Click **Adjust File Order** to drag files, move them up or down, or restore the default order. Each directory lists files first and then visits subdirectories. Both groups use case-insensitive name sorting. Custom order lives in the current view and resets when a new project loads.
-4. Check the two switches. The UI initially keeps unmatched files and removes blank lines. Turn off **Remove blank lines** if multiline strings or spacing matter. Turn off **Keep files without a matching language rule as-is** to skip unmatched files.
-5. Click **Export** and choose a `.docx` path, preferably outside the project. The default name is `{project name}_code.docx`. The log tracks file processing and document generation. After the completion message, check skipped files and open the result for review.
+![PureCode with a file tree, an export list and per-file controls](pure-code/docs/images/workspace_dark.png)
 
-### File type selection
+1. **Open project**. PureCode initially selects extensions with known rules. If none match, it selects all types. Change the extension selection or add exclusions. Cancelling the dialog or encountering a scan failure preserves the current project.
+2. **Select and order files**. Search files or folders in the tree. Select and clear affect only search matches. The filter icon reopens type selection. Use **Order** to drag items, select groups with Ctrl or Shift, move them up, down, first or last, or reset the order. Each directory lists files first, then visits folders. Both groups are sorted by name without regard to case.
+3. **Check files**. Review included files, code lines, flags and skipped items. **Flagged** also shows included files that need attention. Select a row to locate it in the tree, adjust encoding, include it, keep the original or exclude it. Double-click a readable file to compare its contents.
+4. **Layout**. Choose a standard or compact template, configure headings, linked file index, header, footer, page numbers, font and margins. Review long lines and use **Preview** to check how Word paginates the document.
+5. **Export Word**. Without an existing review, export runs the checks first. If it pauses on flagged items, review them and repeat the action. Select a `.docx` path outside the project. When the export completes, open the document or its folder. **Log** and **Back to list** switch views without losing the filter.
 
-![File type dialog](pure-code/docs/images/file_type_dialog.png)
+[Light workspace](pure-code/docs/images/main_window.png) · [Type filters](pure-code/docs/images/filters_en.png) · [File order](pure-code/docs/images/sort_dialog.png) · [Project plans](pure-code/docs/images/project_plans.png)
 
-### File order
+### Filters, checks and project plans
 
-![File order dialog](pure-code/docs/images/sort_dialog.png)
+- Scanning skips common folders such as `.git`, `node_modules`, `.venv`, `build` and `dist` and discards linked subdirectories and junctions. Enter one case-insensitive exclusion per line. `vendor/` excludes folders of that name at any depth. `*.min.js` matches file names at any level. `src/**/test_*.py` is relative to the project root, with `**` spanning zero or more directories. Use up to 96 patterns of up to 240 characters. Drive letters, parent paths and `!` negation are unsupported.
+- **Checked and included counts can differ.** The default skips paths such as `.env`, key files and common private configuration files. Dependency folders and unknown types are flagged. Path rules cannot spot all secrets embedded in source code. Review the content before sharing. The UI initially keeps readable unknown files and strips blank lines.
+- A UTF-8, UTF-16 or UTF-32 BOM takes priority. Without a BOM, automatic decoding tries UTF-8 followed by GB18030. You can override the encoding for each file. Binary signatures, common document formats, invalid XML characters, read or decoding failures and empty content are reported. The read limits are 8 MiB per file and 64 MiB per batch. Explicit inclusion still requires readable, nonempty content.
+- **Plans** stores the last session and up to 12 named plans per project. They include ordering, filters, encoding choices, cleanup options, layout and the last DOCX destination. Reopening a project compares paths, sizes and modification times. New files start unchecked. Changed files lose earlier inclusion overrides. Permission to include a potentially private configuration does not persist. Forgetting a project pauses autosave for it during this session until a new plan is explicitly saved.
+- The host stores options and file metadata in the plugin UUID’s private namespace. Source text stays out of project records. Changing the UUID or clearing private data affects recovery. Without a data provider or UUID, changes stay in the current instance.
 
-### Language settings
+### Comparison and language rules
 
-The nine built-in languages are Python, C, C++, C#, Java, JavaScript, TypeScript, Go and Rust. The Chinese and English UI follows the framework language or the language chosen for this plugin.
+![Python source and the proposed result side by side](pure-code/docs/images/comparison_dark.png)
 
-![Language settings](pure-code/docs/images/language_dialog.png)
+Compare files side by side or inline and jump between changes. Large files use paged reading. Keep the original for one file or adjust blank-line removal for the project. Applying changes triggers another check. Standard Python rules use syntax and token analysis to distinguish docstrings from string values. Other rules mostly use lexical matching. Detected incomplete syntax keeps the original for review. Check complex nesting, unusual syntax and meaningful whitespace in unknown file types manually.
 
-Edit an existing built-in rule and click **Save** to override it. You can restore the built-in settings later. For a new language, choose a distinct name and separate tokens with spaces. Click **Save** in the form to apply your edits. The bottom OK and Cancel buttons close the dialog. They do not revert saved changes.
+The 25 built-in rules cover Python, C, C++, C#, Java, JavaScript, TypeScript, Go, Rust, Kotlin, Swift, Dart, Scala, SQL, Lua, Shell, PowerShell, PHP, Ruby, CSS, SCSS, JSONC, HTML, XML and Vue.
 
-User settings override rules with the same name. If multiple rules claim an extension, the first matching rule wins. The framework stores overrides under the private `language_rule_overrides` key for the plugin UUID. The UI and API read the latest saved settings for each operation. One export uses one snapshot throughout. Without a data service or plugin UUID, changes remain local to the current instance. Removing data during uninstall or changing the UUID can make earlier settings unavailable.
+In [Rules](pure-code/docs/images/language_search_en.png), press Ctrl+F to find a name or extension. Enter selects the first match. Esc clears the search. **Try rule** uses the current draft without storing the sample. **Save rule** takes effect immediately. Confirming the dialog with a pending edit attempts to save it. Cancelling preserves earlier saves. Rename or copy custom rules and override or reset built-ins.
+
+Overrides live under `language_rule_overrides`. Extension lookup checks the original nine built-ins first, then saved user rules, then the remaining new built-ins. The editor displays ownership and reports conflicts. Each batch uses one snapshot of effective rules.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -63,26 +70,20 @@ User settings override rules with the same name. If multiple rules claim an exte
 | `line_comments` | string[] | Line markers such as `//` or `#` |
 | `block_comments` | [string, string][] | Start and end pairs such as `["/*", "*/"]`. Configure at least one type of comment |
 | `string_delimiters` | string[] | Delimiters that protect common string literals |
-| `docstrings` | string[] | Docstring delimiters recognized at the start of a line after optional indentation |
+| `docstrings` | string[] | Docstring delimiters. Standard Python rules remove matching standalone docstring statements |
 | `escape_char` | string | Escape character, a backslash by default |
 | `nested_block` | bool | Whether block comments can nest, off by default |
 
-## Output and safeguards
+## Layout, pagination and output safeguards
 
-- The A4 document uses the project name as its title, relative paths as section headings and Consolas for code. The export includes the full selection without cropping to a page limit.
-- Processing takes place in memory. The output must be distinct from every input, including aliases for the same file. Uncheck a previous report inside the project before updating it. Only an existing regular `.docx` file can be replaced.
-- PureCode writes a temporary file in the destination directory, flushes it and verifies the Word package before replacement. It stops if it detects an intervening change or if no code remains to replace an existing document. A failed write or replacement leaves the old result in place. Close Word if it is using the document, then retry. Avoid concurrent writes to the same destination.
-- With no matching files, a first export can still produce a document with just a project title. The file count includes empty files and files with no text after processing. Check the contents before sharing.
-
-## Known limitations
-
-- The engine uses lexical rules. A triple-quoted Python argument on its own line can be mistaken for a docstring. Inline C/C++ block comments between tokens, JavaScript regular expressions and raw strings in some languages can be misinterpreted. Removing blank lines also affects the inside of multiline strings.
-- Decoding tries UTF-8 and then GB18030. Unreadable or undecodable files appear in the skipped list. Files that decode successfully but contain characters invalid in XML may stop the whole export. Prefer known text source types.
-- Review the selected file types, blank lines and actual page layout for each project. See the [functional review with examples, in Chinese](pure-code/docs/reviews/2026-12-26-product-review.md).
+- The [layout editor](pure-code/docs/images/layout_en.png) defaults to A4, 2.54 cm margins, 10 pt Consolas, single spacing, a project heading and relative file paths. Header and footer fields recognize `{name}`, `{version}` and `{project}`. Font availability and the local Word environment affect actual page breaks.
+- [Preview](pure-code/docs/images/preview_en.png) paginates a temporary DOCX in a separate local Word instance. Jump to any page or fit the page or width. PDF export defaults to all pages. Choose **First & last** to select leading and trailing ranges. Each starts at 30 pages or the total if smaller. Overlap is included once. The PDF preserves original page numbers. Partial PDFs omit annotations and navigation links. The editable DOCX always contains the full included content.
+- Repeat the check if the selection or source changes. Empty content stops the export. Keep the destination distinct from the input list, including hard links and aliases. Uncheck an older export in the tree first if replacing it. Existing destinations must be regular files with the correct extension.
+- PureCode writes to a temporary file in the destination folder, flushes it, checks the output and rechecks the target before replacement. Close an application holding the destination before retrying. Cancellation is cooperative. A running Word operation may need to return first. Avoid concurrent writes to the same target.
 
 ## Public API
 
-The framework registers two methods through `service_api`. They can also be exposed through the framework’s MCP bridge when configured. Automated export scans the directory independently and uses the default order. The current tree selection and manual sorting apply to the UI only.
+The framework registers two methods through `service_api`. Configure the MCP bridge to expose them through the host. Each request scans independently of the UI project plan, selection and order.
 
 ```python
 def list_supported_languages() -> list[dict]: ...
@@ -92,13 +93,47 @@ def export_code_document(
     output_path: str,
     extensions: list[str] | None = None,
     remove_blank_lines: bool = False,
+    *,
+    preflight_only: bool = False,
+    options: dict | None = None,
+    revision: str = "",
 ) -> dict: ...
 ```
 
-- `list_supported_languages` returns copies of the effective rules. A built-in language retains its `builtin` flag after an override.
-- Use lowercase extensions with leading dots, such as `[".py", ".pyi"]`. With `extensions=None` all scanned files participate, including files without a matching rule. The API keeps blank lines by default.
-- Successful results contain `output_path`, `file_count`, `skipped` and `unmatched`. The last two lists contain relative paths. Unmatched files can still be included.
-- Direct service calls raise `OutputConflictError` (a `ValueError` subclass) for unsafe destinations, `RuleStorageError` for rule storage failures, and `OSError` for file system errors. The framework’s `call_plugin_method` wraps execution errors in `RuntimeError`.
+The example assumes an existing service instance named `service` and an existing output folder. It exports automatically only when the review finds content without flags. Otherwise it prints paths and reason codes for review.
+
+```python
+request = {
+    "project_dir": r"D:\Projects\Aurora",
+    "output_path": r"D:\Reports\Aurora.docx",
+    "extensions": [".py", ".ts", ".vue"],
+    "remove_blank_lines": True,
+    "options": {
+        "exclude_patterns": ["vendor/", "**/generated/", "*.min.js"],
+        "file_order": ["src/main.py"],
+        "document": {
+            "software": "Aurora Studio",
+            "version": "1.2.0",
+            "header": "{name} {version}",
+            "page_numbers": True,
+        },
+    },
+}
+check = service.export_code_document(**request, preflight_only=True)
+if check["included"] and not check["flagged"]:
+    result = service.export_code_document(**request, revision=check["revision"])
+    print(result["output_path"])
+else:
+    for item in check["files"]:
+        print(item["path"], item["included"], item["issues"])
+```
+
+- `list_supported_languages()` returns copies of effective rules. An overridden built-in retains its `builtin` flag.
+- `extensions=None` includes all scanned types. `py` and `.PY` are equivalent. `""` matches files without extensions. The API keeps blank lines and readable unmatched files by default. For preflight, pass `output_path=""` or specify a path to check destination conflicts as well.
+- `options` accepts `exclude_patterns`, `include_files`, `file_order`, `keep_unmatched`, `file_actions`, `encodings` and `document`. Use `include_files` for a subset and `file_order` for the leading files. The remaining files follow the scan order. Use project-relative paths in the filtered selection. `file_actions` maps paths to `auto`, `include`, `original` or `exclude`.
+- Preflight returns counts, `files`, `estimate` and `revision`. It excludes source text. Pass back `revision` on export to detect changes to reviewed content, order or rules. Layout changes alone leave this check valid.
+- Export returns `output_path`, `file_count`, `skipped` and `unmatched`. Unmatched files may be included. For individual decisions, check the `included` field in each preflight entry.
+- Direct calls raise `ValueError` for invalid options, empty output content or a stale review, its subclass `OutputConflictError` for conflicts, `RuleStorageError` for rule storage failures, and `OSError` for file system errors. The framework’s `call_plugin_method` wraps execution errors in `RuntimeError`. See the [detailed option reference in Chinese](pure-code/docs/req/2026-12-26/SPEC-workspace-20261226.md).
 
 ## Development and testing
 
@@ -108,7 +143,9 @@ The `dev` branch contains source and documentation. The `test` branch contains t
 .venv\Scripts\python.exe -m pytest custom_plugin/test/ -q --tb=short -p no:cacheprovider -W error
 ```
 
-See the [original requirements and design](pure-code/docs/req/2026-09-07/), [Alpha 1.1.4 migration and output safeguards](pure-code/docs/req/2026-12-26/), [verification notes](pure-code/docs/reviews/2026-12-26-verification.md) and [functional review](pure-code/docs/reviews/2026-12-26-product-review.md) in Chinese.
+The host manages `.plugin_info.json` for each installation. Keep the local file and leave it out of commits and distribution packages.
+
+[Requirements and design](pure-code/docs/req/2026-12-26/) · [Workspace verification](pure-code/docs/reviews/2026-12-26-workspace-verification.md) · [Migration and output safeguards](pure-code/docs/reviews/2026-12-26-verification.md) · [Initial review](pure-code/docs/reviews/2026-12-26-product-review.md) · [Original design](pure-code/docs/req/2026-09-07/)
 
 ## License
 
