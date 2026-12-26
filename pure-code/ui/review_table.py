@@ -10,14 +10,16 @@ from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QHeaderView, QVBox
 from InstructionX_UIKit import T, ThemeManager
 from InstructionX_UIKit.components import Pagination, SegmentedControl, Table
 
-from ..function.manifest import Entry, Manifest, line_count
+from ..function.manifest import Entry, line_count
 from ..function.source_reader import Issue
 from .controls import Search
 
 PAGE_SIZE = 100
 ROW_HEIGHT = 32
 MIN_COLUMN_WIDTH = 64
-OTHER_WIDTHS = (98, 87, 88, 155)
+OTHER_WIDTHS = (98, 87, 88)
+STATE_MIN_WIDTH = 155
+STATE_MAX_WIDTH = 210
 NARROW_WIDTH = 560
 COMPACT_WIDTH = 460
 COLUMNS = ("path", "language", "encoding", "count", "state")
@@ -49,6 +51,7 @@ class ReviewTable(QWidget):
         self._tr = tr
         self._all = ()
         self._empty_count = 0
+        self._state_width = STATE_MIN_WIDTH
         self._filtered = []
         self._shown = []
         self._path = ""
@@ -98,12 +101,12 @@ class ReviewTable(QWidget):
         self.mode.setToolTip(self._tr("review", "empty_hint"))
         self.mode.setAccessibleName(self._tr("review", "scope"))
 
-    def populate(self, report: Manifest | None) -> None:
-        """复用清单统计，复查保留焦点。清单失效时传入 None 以释放原文并重置筛选。"""
-        self._all = report.entries if report else ()
-        self._empty_count = report.empty_files if report else 0
+    def populate(self, entries: tuple[Entry, ...], reset: bool = False, *, empty_count: int | None = None) -> None:
+        """呈现新清单，可直接复用空文件计数。reset 为真时同时清空筛选和焦点。"""
+        self._all = entries
+        self._empty_count = sum(row.is_empty_file for row in entries) if empty_count is None else empty_count
         self._update_modes()
-        if report is None:
+        if reset:
             self._path = ""
             with QSignalBlocker(self.search):
                 self.search.clear()
@@ -153,17 +156,23 @@ class ReviewTable(QWidget):
         header.setSectionResizeMode(INDEX_PATH, QHeaderView.ResizeMode.Stretch)
         for column, width in enumerate(OTHER_WIDTHS, start=1):
             self.table.setColumnWidth(column, width)
+        self._state_width = max(STATE_MIN_WIDTH, min(STATE_MAX_WIDTH, self.table.sizeHintForColumn(INDEX_STATE)))
         self._fit_columns()
 
     def resizeEvent(self, event) -> None:
         """空间不足时把编码和语言移到下方选中行详情。"""
         super().resizeEvent(event)
-        self._fit_columns()
+        previous, current = event.oldSize().width(), event.size().width()
+        if any((previous < limit) != (current < limit) for limit in (NARROW_WIDTH, COMPACT_WIDTH)):
+            self._fit_columns()
 
     def _fit_columns(self) -> None:
+        """宽屏按当前页的语言和状态文字定宽，窄屏保留路径空间。"""
         if self.table.columnCount():
             self.table.setColumnHidden(INDEX_ENCODING, self.width() < NARROW_WIDTH)
             self.table.setColumnHidden(INDEX_LANGUAGE, self.width() < COMPACT_WIDTH)
+            width = STATE_MIN_WIDTH if self.width() < NARROW_WIDTH else self._state_width
+            self.table.setColumnWidth(INDEX_STATE, width)
 
     def _cells(self, entry: Entry) -> list[str]:
         counts = f"{line_count(entry.source.text)} → {line_count(entry.code)}"
