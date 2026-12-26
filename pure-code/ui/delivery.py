@@ -5,14 +5,16 @@ from typing import Callable
 
 from PySide6.QtCore import QObject, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QWidget
 
 from InstructionX_UIKit import T
 from InstructionX_UIKit.components import Message
 
 from ..function.document_options import DocumentOptions
+from ..function.page_selection import PagePreview, PageRange
 from .controls import Elided, Tool
 from .document_dialog import DocumentDialog
+from .page_dialog import PageDialog
 from .project_memory import ProjectMemory
 from .review_session import ReviewSession
 
@@ -93,6 +95,20 @@ class Delivery(QObject):
             self._memory.document = {}
             Message.warning(self.parent(), self._tr("word", "bad_saved"))
             return DocumentOptions()
+
+    def choose_pages(self, proof: PagePreview) -> tuple[str, PageRange] | None:
+        """关闭或取消保存时保留既有 DOCX 输出位置。"""
+        dialog = PageDialog(self._tr, proof, self.parent())
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return None
+            base = self._memory.output or f"{self.project}_code.docx"
+            path, _ = QFileDialog.getSaveFileName(
+                self.parent(), self._tr("page", "path_title"), str(Path(base).with_suffix(".pdf")),
+                self._tr("page", "path_filter"))
+            return (path, dialog.selection()) if path else None
+        finally:
+            dialog.deleteLater()
 
     def configure(self) -> None:
         """用户确认编辑后更新当前项目，取消时保留之前的全部设置。"""
