@@ -12,6 +12,7 @@ from docx.document import Document
 
 from utils.i_logger import ILogger
 
+from .operation import checkpoint
 from .output_guard import INVALID_PACKAGE, OutputTarget
 
 MODULE_NAME = "pure-code.atomic_output"
@@ -54,6 +55,7 @@ def _serialize(document: Document, stream: BinaryIO) -> None:
 
 def _replace(temporary: Path, target: OutputTarget) -> None:
     """每次重试都复核目标，避免等待期间覆盖其他操作刚保存的结果。"""
+    checkpoint()
     target.check_unchanged()
     if target.original is None and os.name == "nt":
         # Windows 的 rename 不覆盖刚出现的同名路径。

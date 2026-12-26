@@ -12,6 +12,7 @@ from pathlib import Path
 from utils.i_logger import ILogger
 
 from .models import normalize_extension
+from .operation import checkpoint
 
 # ===== 常量 =====
 MODULE_NAME = "pure-code.project_scanner"
@@ -100,12 +101,14 @@ class ProjectScanner:
         for dir_path, dir_names, file_names in os.walk(
             root_path, onerror=self._on_walk_error
         ):
+            checkpoint()
             dir_names[:] = sorted(
                 (name for name in dir_names if name.casefold() not in SKIP_DIR_NAMES
                  and not (Path(dir_path) / name).is_junction()),
                 key=str.lower,
             )
             for file_name in sorted(file_names, key=str.lower):
+                checkpoint()
                 absolute = Path(dir_path) / file_name
                 relative = absolute.relative_to(root_path).as_posix()
                 result.files.append(relative)

@@ -52,6 +52,9 @@ class ProjectHeader(QWidget):
 
     def _buttons(self, actions: dict, row: QHBoxLayout) -> None:
         """动作由上层状态机控制。"""
+        self.cancel = Tool("xmark", self, size="lg")
+        self.cancel.hide()
+        row.addWidget(self.cancel)
         self.rules = Tool("code-brackets", self, "text", "lg")
         self.open = Tool("folder", self, size="lg")
         self.export = Tool("download", self, "primary", "lg")

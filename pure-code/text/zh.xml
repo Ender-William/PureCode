@@ -62,12 +62,16 @@
     <text key="scan_failed">目录扫描失败：{error}</text>
     <text key="exporting">正在导出代码文档…</text>
     <text key="writing_docx">正在生成 Word 文档…</text>
-    <text key="progress_item">（{done}/{total}）已处理：{file}</text>
+    <text key="progress_item">正在检查 {done}/{total} · {file}</text>
     <text key="export_done">导出完成：{count} 个文件 → {path}</text>
     <text key="export_failed">导出失败：{error}</text>
     <text key="skipped_item">已跳过 {file}</text>
     <text key="unmatched_item">无语言规则：{file}</text>
     <text key="order_applied">已应用自定义文件顺序（{count} 个文件）</text>
+    <text key="cancel">取消任务</text>
+    <text key="cancelling">正在取消…</text>
+    <text key="cancelled">任务已取消</text>
+    <text key="cancel_failed">暂时无法取消，任务仍在运行，请稍后重试。</text>
   </group>
   <group name="sort">
     <text key="title">调整文件顺序</text>

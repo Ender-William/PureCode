@@ -28,6 +28,7 @@ from InstructionX_UIKit.components import Dialog, Message
 
 from core.i18n import get_language_manager
 from core.interfaces import PluginServices, TaskStatus
+from core.task.cancellation import TaskCancelled
 from utils.thread_utils import run_in_ui_thread
 
 from ..function.export_pipeline import NO_CONTENT, REVIEW_CHANGED
@@ -37,6 +38,7 @@ from ..function.rule_store import RuleStorageError
 from ..service import PureCodeService
 from .file_tree_panel import FileTreePanel
 from .file_type_dialog import FileTypeDialog
+from .jobs import Job, ProgressBatch, percentage
 from .language_dialog import LanguageDialog
 from .overview import ProjectHeader, Welcome
 from .review_session import ReviewSession
@@ -62,6 +64,7 @@ class _UiState(Enum):
     IDLE = auto()       # 未选目录（或粗选取消）
     SCANNING = auto()   # 目录扫描中
     READY = auto()      # 文件树已就绪
+    CANCELLING = auto()
     CHECKING = auto()   # 生成清单中
     EXPORTING = auto()  # 导出任务执行中
 
@@ -98,6 +101,7 @@ class PureCodeMainWidget(QWidget):
         self._state = _UiState.IDLE
         self._project_root: "str | None" = None
         self._custom_order: "list[str] | None" = None
+        self._job = None
         self._scan = None
         self._extensions = set()
         self._write_phase_logged = False
@@ -121,6 +125,7 @@ class PureCodeMainWidget(QWidget):
         layout.setSpacing(T("layout.gutter"))
         self._build_actions()
         self._header = ProjectHeader(self._tr, self._actions, self)
+        self._header.cancel.clicked.connect(self._cancel)
         layout.addWidget(self._header)
         self._welcome = Welcome(self._tr, self._actions["select_dir"], self)
         self._pages = QStackedWidget(self)
@@ -245,6 +250,8 @@ class PureCodeMainWidget(QWidget):
         """扫描结果处理（UI 线程）"""
         if not _is_cpp_alive(self):
             return
+        if self._cancelled(status, error):
+            return
         if status != TaskStatus.COMPLETED or result is None:
             self._restore_project_state()
             self._report_scan_error(error)
@@ -316,11 +323,13 @@ class PureCodeMainWidget(QWidget):
             Message.warning(self, self._tr("export", "no_selection"))
             return
         self._set_state(_UiState.CHECKING)
+        self._write_phase_logged = False
         self._settings_panel.begin_progress()
         self._settings_panel.append_log(self._tr("workspace", "working"))
         self._submit_task(TASK_NAME_REVIEW, self._service.review_files,
                           partial(self._review_finished, exporting),
-                          (self._project_root, files, self._review.options(), self._on_export_progress))
+                          (self._project_root, files, self._review.options(),
+                           ProgressBatch(self._on_export_progress)))
 
     def _review_finished(self, exporting, _task_id, status, result, error) -> None:
         """工作线程只转发结果。"""
@@ -329,6 +338,8 @@ class PureCodeMainWidget(QWidget):
     def _show_review(self, exporting, status, result, error) -> None:
         """展示清单，有风险时等待用户明确确认。"""
         if not _is_cpp_alive(self):
+            return
+        if self._cancelled(status, error):
             return
         self._set_state(_UiState.READY)
         if status != TaskStatus.COMPLETED or result is None:
@@ -374,7 +385,7 @@ class PureCodeMainWidget(QWidget):
             self._on_export_finished,
             args=(self._project_root, files, output_path,
                   self._settings_panel.is_keep_unmatched(),
-                  self._on_export_progress,
+                  ProgressBatch(self._on_export_progress),
                   self._settings_panel.is_remove_blank_lines()))
 
     def _on_export_progress(self, current: str, done: int, total: int) -> None:
@@ -382,17 +393,17 @@ class PureCodeMainWidget(QWidget):
         run_in_ui_thread(self._handle_export_progress, current, done, total)
 
     def _handle_export_progress(self, current: str, done: int, total: int) -> None:
-        """导出进度处理（UI 线程）：刷新进度条；逐文件记日志；写文档阶段记一次日志"""
-        if not _is_cpp_alive(self):
+        """原回调以空路径标识切换阶段，进度在写盘成功时才满格。"""
+        if not _is_cpp_alive(self) or self._state not in {_UiState.CHECKING, _UiState.EXPORTING}:
             return
-        self._settings_panel.set_progress(done, total)
-        if current:
-            self._settings_panel.append_log(self._tr(
-                "task", "progress_item", done=done, total=total, file=current))
-            return
-        if done < total and not self._write_phase_logged:
+        if not current and done < total and not self._write_phase_logged:
             self._write_phase_logged = True
             self._settings_panel.append_log(self._tr("task", "writing_docx"))
+        value = percentage(current, done, total, self._write_phase_logged, self._state == _UiState.CHECKING)
+        self._settings_panel.set_progress(value, 100)
+        if current:
+            self._settings_panel.append_log(self._tr(
+                "task", "progress_item", done=done + 1, total=total, file=current))
 
     def _on_export_finished(self, _task_id, status, result, error) -> None:
         """导出任务回调（工作线程）：封送至 UI 线程处理"""
@@ -401,6 +412,8 @@ class PureCodeMainWidget(QWidget):
     def _handle_export_result(self, status, result, error) -> None:
         """导出结果处理（UI 线程）"""
         if not _is_cpp_alive(self):
+            return
+        if self._cancelled(status, error):
             return
         self._set_state(_UiState.READY)
         success = status == TaskStatus.COMPLETED and result is not None
@@ -414,15 +427,10 @@ class PureCodeMainWidget(QWidget):
 
     def _report_export_success(self, result: dict) -> None:
         """导出成功：记录跳过/无规则清单 + 完成日志 + 弹窗告知"""
-        for skipped in result.get("skipped", []):
-            self._settings_panel.append_log(
-                self._tr("task", "skipped_item", file=skipped))
-        for unmatched in result.get("unmatched", []):
-            self._settings_panel.append_log(
-                self._tr("task", "unmatched_item", file=unmatched))
-        self._settings_panel.append_log(self._tr(
-            "task", "export_done", count=result["file_count"],
-            path=result["output_path"]))
+        lines = [self._tr("task", "skipped_item", file=path) for path in result.get("skipped", [])]
+        lines += [self._tr("task", "unmatched_item", file=path) for path in result.get("unmatched", [])]
+        lines.append(self._tr("task", "export_done", count=result["file_count"], path=result["output_path"]))
+        self._settings_panel.append_log("\n".join(lines))
         self._show_info(self._tr("export", "done_title"), self._tr(
             "export", "done_msg", count=result["file_count"],
             path=result["output_path"]))
@@ -466,14 +474,42 @@ class PureCodeMainWidget(QWidget):
             self._run_sync(func, callback, args)
             return
         try:
-            task_id = manager.register_async_task(
-                self._plugin_id, name, func, callback=callback, args=args)
+            self._job = Job(manager, self._plugin_id)
+            task_id = self._job.submit(name, func, callback, args)
         except Exception as exc:
             self._submission_failed(name, exc)
             return
         # 框架在队列满、超过配额或关闭时返回 None，不会再调用完成回调。
         if task_id is None:
             self._submission_failed(name)
+
+    def _cancel(self) -> None:
+        """等待宿主确认工作线程已停止，期间不接受重复提交。"""
+        if self._job is not None:
+            self._request_cancel(self._job)
+
+    def _request_cancel(self, job: Job) -> None:
+        previous = self._state
+        self._set_state(_UiState.CANCELLING)
+        try:
+            job.cancel()
+        except Exception as exc:
+            self._set_state(previous)
+            if self._logger:
+                self._logger.error(MODULE_NAME, f"请求取消任务失败：{exc}")
+            Message.error(self, self._tr("task", "cancel_failed"))
+
+    def _cancelled(self, status, error) -> bool:
+        """正常完成优先于迟到的取消请求，不把已提交的成果误报为取消。"""
+        if status != TaskStatus.CANCELLED and not isinstance(error, TaskCancelled):
+            return False
+        self._restore_project_state()
+        if self._review.report is None:
+            self._review.invalidate()
+        self._settings_panel.reset_progress()
+        self._settings_panel.append_log(self._tr("task", "cancelled"))
+        Message.info(self, self._tr("task", "cancelled"))
+        return True
 
     def _submission_failed(self, name: str, error: Exception | None = None) -> None:
         """恢复被拒绝任务的界面状态，记录任务名与异常，并提供重试建议。"""
@@ -504,7 +540,18 @@ class PureCodeMainWidget(QWidget):
     def _set_state(self, state: _UiState) -> None:
         """切换界面状态并刷新动作可用性"""
         self._state = state
+        if state in {_UiState.IDLE, _UiState.READY}:
+            self._job = None
+        self._update_cancel()
         self._apply_state()
+
+    def _update_cancel(self) -> None:
+        busy = self._state not in {_UiState.IDLE, _UiState.READY}
+        cancelling = self._state == _UiState.CANCELLING
+        self._header.cancel.setText(self._tr("task", "cancelling" if cancelling else "cancel"))
+        self._header.cancel.setVisible(busy)
+        self._header.cancel.setEnabled(not cancelling)
+        self._header.rules.setVisible(not busy)
 
     def _apply_state(self) -> None:
         """按状态机转换表刷新工具栏动作可用性（导出另需勾选非空）"""
@@ -530,6 +577,7 @@ class PureCodeMainWidget(QWidget):
         """语言切换：重取工具栏与各面板文案"""
         for key, action in self._actions.items():
             action.setText(self._tr("toolbar", key))
+        self._update_cancel()
         self._welcome.retranslate()
         self._header.set_project(self._project_root)
         self._tree_panel.retranslate()
