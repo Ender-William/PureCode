@@ -176,7 +176,8 @@ class ReviewPanel(QWidget):
             summary = report.summary()
             for key, (value, _) in self._metrics.items():
                 value.setText(f"{summary[key]:,}")
-        self.files.populate(report)
+        self.files.populate(report.entries if report else (), reset=report is None,
+                            empty_count=report.empty_files if report else 0)
 
     def retranslate(self) -> None:
         """重译统计、操作和检查指引。"""
