@@ -80,8 +80,7 @@ class ReviewSession(QObject):
         self._panel.recheck.show()
         self._panel.reset_progress()
         summary = report.summary()
-        self._panel.append_log(self._tr("review", "complete", count=summary["included"],
-                                        skipped=summary["skipped"]))
+        self._panel.record("review", "complete", count=summary["included"], skipped=summary["skipped"])
         if not summary["included"]:
             Message.warning(self._panel, self._tr("review", "none"))
             return False
