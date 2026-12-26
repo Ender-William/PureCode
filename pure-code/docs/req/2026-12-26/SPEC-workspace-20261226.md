@@ -125,7 +125,8 @@ stateDiagram-v2
 
 ### 返回结构与校验
 
-- 仅检查返回 `selected`、`readable`、`included`、`skipped`、`flagged`、`lines`、`files`、`estimate` 和 `revision`。计数均为整数。`flagged` 是有提示的文件数，可能和纳入、跳过两类都有交集。`lines` 为实际纳入正文的逻辑行数，最后一个换行符不额外计行。
+- 仅检查返回 `selected`、`readable`、`included`、`skipped`、`flagged`、`empty_files`、`lines`、`files`、`estimate` 和 `revision`。计数均为整数。`flagged` 是有提示的文件数，可能和纳入、跳过两类都有交集。`lines` 为实际纳入正文的逻辑行数，最后一个换行符不额外计行。
+- 每项另含 `empty_kind`。零字节、仅含编码标记、仅含空白的源文件计入 `empty_files`，清理后无正文的文件可保留原文。详见[空文件识别](SPEC-empty-files-20261226.md)。
 - `files` 按最终顺序排列。每项包含 `path`、`language`、`encoding`、`before`、`after`、`included`、`issues`、`action` 和 `encoding_override`。`after` 表示候选行数，写入与否依据 `included`。`issues` 收录 `outside`、`unreadable`、`large`、`budget`、`document`、`binary`、`decode`、`control`、`private`、`unknown`、`empty`、`excluded`、`original`、`uncertain` 和 `dependency` 中适用的原因。
 - `estimate` 含非空行数 `nonempty`、估算排版行数 `rows`、潜在折行数 `wrapped`、估算页数 `pages`、每行估算列宽 `columns` 以及最多 20 个 `{path, line}` 长行位置。行号从 1 开始，对应候选正文。
 - `revision` 基于规则快照、清单顺序、每项描述、已读取的字节摘要与候选正文生成。正式写入前对选定文件重新检查并比较。更换输出路径、调整版式、未读取的排除文件内容变化等不改变它。UI 不自动把扫描后新增的文件纳入当前勾选，API 每次都会重新扫描。

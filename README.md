@@ -37,11 +37,17 @@ https://github.com/Ender-William/PureCode.git
 
 1. **打开项目**。首次载入默认选中有语言规则的类型，没有任何命中时列出并选中全部类型。可改选扩展名并添加排除规则。取消或扫描失败会保留已打开的项目。
 2. **核对选择**。在左侧搜索、勾选文件或文件夹。搜索时全选与清除仅作用于可见文件。漏斗按钮可重新筛选。点 **排序** 后用 Ctrl 或 Shift 多选，可拖动、移到首尾、上下移动或恢复默认。默认按目录逐层先列文件再进入子目录，各自忽略大小写排序。
-3. **检查文件**。右侧统计实际纳入、源码行、提示和跳过数量。**仅看提示** 也会列出已纳入但需要复核的文件。点选行可定位到文件树，调整编码，确认纳入、保留原文或排除。双击可读文件打开 **对照预览**。
+3. **检查文件**。右侧统计实际纳入、源码行、提示和跳过数量。**仅看提示** 列出需要复核的文件，**空文件** 单独列出原本就没有内容的文件。选中一行可定位、调整编码或更改处理方式。双击有内容的可读文件打开 **对照预览**。
 4. **Word 版式**。选择标准或紧凑模板，设置标题、可点击的文件目录、页眉页脚、页码、字体和页边距。估算区列出长行示例，实际分页通过 **预览分页** 核对。
 5. **导出 Word**。未检查时会先运行检查。遇到提示项会暂停，请核对清单后再次执行。选择项目外的 `.docx` 路径，完成后可打开文档或所在目录。点击 **日志** 查看详细记录，再点 **返回清单** 回到原筛选。
 
 [起始页](pure-code/docs/images/welcome.png) · [深色英文工作区](pure-code/docs/images/workspace_dark.png) · [类型筛选](pure-code/docs/images/file_type_dialog.png) · [文件排序](pure-code/docs/images/sort_dialog.png) · [项目方案](pure-code/docs/images/project_plans.png)
+
+### 查找空文件
+
+打开项目时，文件树会在零字节文件旁标注 **空文件 (0 B)**。点击 **检查文件** 后，选择 [空文件筛选](pure-code/docs/images/empty_files.png) 可集中查看零字节、仅含编码标记 (BOM) 或仅含空白的文件。括号中的总数按本次检查计算，输入路径搜索只会缩小可见范围。选中一行，点击放大镜即可在左侧定位。
+
+这些文件保留原来的勾选状态，导出时自动跳过，不写文件标题。给占位文件补上源码后，点击 **重新检查** 可更新标记。如果移除注释后文件才变空，可在 **仅看提示** 中找到“处理后无正文”的条目，按需选择 **保留原文**。
 
 ### 筛选、保护和恢复
 
@@ -120,18 +126,20 @@ request = {
     },
 }
 check = service.export_code_document(**request, preflight_only=True)
+print("空文件数", check["empty_files"])
 if check["included"] and not check["flagged"]:
     result = service.export_code_document(**request, revision=check["revision"])
     print(result["output_path"])
 else:
     for item in check["files"]:
-        print(item["path"], item["included"], item["issues"])
+        print(item["path"], item["included"], item["issues"], item["empty_kind"])
 ```
 
 - `list_supported_languages()` 返回当前生效的规则副本。覆盖后的内置语言保留 `builtin` 标记。
 - `extensions=None` 表示所有扫描到的类型，`py` 和 `.PY` 等价，`""` 表示无扩展名。API 默认保留空行和可读的未知类型。仅检查时可传 `output_path=""`，非空则同时检查输出冲突。
 - `options` 可传 `exclude_patterns`、`include_files`、`file_order`、`keep_unmatched`、`file_actions`、`encodings` 和 `document`。`include_files` 选子集，`file_order` 指定优先顺序，余项按默认顺序追加。路径须在本次筛选范围内。`file_actions` 可将相对路径映射到 `auto`、`include`、`original` 或 `exclude`。
 - 检查返回计数、`files`、`estimate` 与 `revision`，不含正文。正式导出时带上 `revision` 可阻止已检查的内容、顺序或规则发生变化后继续保存。修改版式不影响内容校验。
+- `empty_files` 是空源文件数。每项的 `empty_kind` 取 `zero_bytes`、`bom_only`、`whitespace`、`after_cleanup` 或 `null`，只有前三种计入空文件。前三种和清理后才变空的文件都保留 `issues` 中的 `empty`。详见[空文件识别](pure-code/docs/req/2026-12-26/SPEC-empty-files-20261226.md)。
 - 成功导出仍返回 `output_path`、`file_count`、`skipped`、`unmatched`。未匹配规则的文件可能被纳入。需要每个文件的实际处理结果时查看检查清单的 `included` 字段。
 - 直接调用时，无效选项、无正文和清单变化会触发 `ValueError`，输出冲突触发其子类 `OutputConflictError`，规则存储失败触发 `RuleStorageError`，文件系统错误触发 `OSError`。框架 `call_plugin_method` 会将执行错误包装成 `RuntimeError`。详见[选项与返回值](pure-code/docs/req/2026-12-26/SPEC-workspace-20261226.md)。
 
