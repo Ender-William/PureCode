@@ -2,7 +2,7 @@
 
 from typing import Callable
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QSignalBlocker, Signal
 from PySide6.QtWidgets import QHBoxLayout, QPlainTextEdit, QStackedWidget, QWidget
 
 from InstructionX_UIKit import T
@@ -83,6 +83,12 @@ class SettingsPanel(Card):
     def is_remove_blank_lines(self) -> bool:
         """返回是否移除可安全删除的空白行。"""
         return self._blank_switch.isChecked()
+
+    def set_options(self, keep_unmatched: bool, remove_blank_lines: bool) -> None:
+        """恢复项目开关时静默设置，由调用方统一刷新。"""
+        with QSignalBlocker(self):
+            self._keep_switch.setChecked(keep_unmatched)
+            self._blank_switch.setChecked(remove_blank_lines)
 
     def begin_progress(self) -> None:
         """提交新任务时归零。"""

@@ -34,6 +34,7 @@ from utils.thread_utils import run_in_ui_thread
 from ..function.export_pipeline import NO_CONTENT, REVIEW_CHANGED
 from ..function.file_order import ordered_selection
 from ..function.output_guard import INVALID_PACKAGE, OutputConflictError
+from ..function.project_plan import ProjectPlan
 from ..function.rule_store import RuleStorageError
 from ..service import PureCodeService
 from .file_tree_panel import FileTreePanel
@@ -41,6 +42,7 @@ from .file_type_dialog import FileTypeDialog
 from .jobs import Job, ProgressBatch, percentage
 from .language_dialog import LanguageDialog
 from .overview import ProjectHeader, Welcome
+from .project_memory import ProjectMemory
 from .review_session import ReviewSession
 from .settings_panel import SettingsPanel
 from .sort_dialog import SortDialog
@@ -96,8 +98,6 @@ class PureCodeMainWidget(QWidget):
 
     def _init_view(self) -> None:
         """初始化项目状态及视图，连接动作并应用当前插件语言。"""
-        self.setObjectName("PureCodeWorkspace")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self._state = _UiState.IDLE
         self._project_root: "str | None" = None
         self._custom_order: "list[str] | None" = None
@@ -110,6 +110,7 @@ class PureCodeMainWidget(QWidget):
         self._settings_panel = SettingsPanel(self._tr, self)
         self._review = ReviewSession(self._settings_panel, self._tr, self)
         self._build_ui()
+        self._setup_memory()
         self._connect_signals()
         self._theme()
         self._retranslate_ui()
@@ -119,6 +120,8 @@ class PureCodeMainWidget(QWidget):
 
     def _build_ui(self) -> None:
         """项目导航常驻，首次使用和文件工作区共享同一组命令。"""
+        self.setObjectName("PureCodeWorkspace")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         layout = QVBoxLayout(self)
         margin = T("layout.page.pad")
         layout.setContentsMargins(margin, margin, margin, margin)
@@ -132,6 +135,32 @@ class PureCodeMainWidget(QWidget):
         self._pages.addWidget(self._welcome)
         self._pages.addWidget(self._build_splitter())
         layout.addWidget(self._pages, 1)
+
+    def _setup_memory(self) -> None:
+        """与可用的私有存储关联，合并编辑产生的保存请求。"""
+        self._memory = ProjectMemory(self._tr, getattr(self._service, "projects", None),
+                                     self._snapshot, self._apply_plan, self)
+        self._header.plans.clicked.connect(self._memory.manage)
+        self._welcome.resume.clicked.connect(lambda: self._start_scan(self._memory.last))
+        self._settings_panel.options_changed.connect(self._memory.schedule)
+        self._review.requested.connect(self._memory.schedule)
+
+    def _snapshot(self) -> ProjectPlan:
+        """将当前控件值打包成项目方案，不包含清单正文。"""
+        return ProjectPlan(self._scan.stamps, tuple(sorted(self._extensions)),
+                           tuple(self._tree_panel.checked_files()), tuple(self._custom_order or ()),
+                           self._review.options(), self._memory.output, self._memory.document,
+                           self._memory.patterns)
+
+    def _apply_plan(self, scan, plan: ProjectPlan) -> None:
+        self._load_project(scan, set(plan.extensions), plan)
+        self._settings_panel.append_log(self._tr(
+            "project", "restored", count=self._tree_panel.checked_count()))
+
+    def flush_project(self) -> None:
+        """卸载时提交最后一次仍待合并的用户选择。"""
+        self._tree_panel.flush()
+        self._memory.flush()
 
     def _build_actions(self) -> None:
         """让起始页与项目页共同跟随状态机。"""
@@ -205,6 +234,7 @@ class PureCodeMainWidget(QWidget):
                 return
             self._custom_order = dialog.ordered_files()
             self._review.invalidate()
+            self._memory.schedule()
         finally:
             dialog.deleteLater()
         self._settings_panel.append_log(
@@ -236,6 +266,7 @@ class PureCodeMainWidget(QWidget):
 
     def _start_scan(self, directory: str) -> None:
         """进入扫描态并提交后台扫描任务"""
+        self.flush_project()
         self._set_state(_UiState.SCANNING)
         self._settings_panel.clear_log()
         self._settings_panel.append_log(self._tr("task", "scanning"))
@@ -264,7 +295,8 @@ class PureCodeMainWidget(QWidget):
             self._restore_project_state()
             self._show_info(self._tr("file_type", "title"), self._tr("file_type", "empty"))
             return
-        self._choose_types(scan, scan.recognized or set(scan.extension_counts))
+        fresh = partial(self._choose_types, scan, scan.recognized or set(scan.extension_counts))
+        self._memory.restore(scan, fresh, self._restore_project_state)
 
     def _refilter_project(self) -> None:
         if self._scan is not None:
@@ -286,20 +318,32 @@ class PureCodeMainWidget(QWidget):
         """新目录尚未确认时，保留原项目的文件树、勾选和排序。"""
         self._set_state(_UiState.READY if self._project_root else _UiState.IDLE)
 
-    def _load_project(self, scan, selected_extensions: set[str]) -> None:
-        """按粗选类型过滤并加载文件树，进入就绪态"""
+    def _load_project(self, scan, selected_extensions: set[str], plan: ProjectPlan | None = None) -> None:
+        """应用项目或已确认的方案，重筛时保留交集文件的勾选。"""
         files = self._service.filter_files(scan.files, selected_extensions)
-        if self._project_root != scan.root:
-            self._custom_order = None
-            self._review.reset()
+        if self._scan is scan and plan is None:
+            checked = self._tree_panel.refiltered(files)
+        else:
+            checked = self._bind_project(scan, plan)
         self._project_root = scan.root
         self._scan = scan
         self._extensions = selected_extensions
         self._settings_panel.reset_progress()
-        self._tree_panel.load_files(files)
+        self._tree_panel.load_files(files, checked)
         self._set_state(_UiState.READY)
         self._settings_panel.append_log(self._tr(
             "task", "scan_done", total=len(scan.files), loaded=len(files)))
+
+    def _bind_project(self, scan, plan: ProjectPlan | None) -> set[str] | None:
+        self._memory.start(scan, plan)
+        self._review.reset()
+        self._custom_order = list(plan.order) if plan else None
+        if plan:
+            self._review.choices = dict(plan.options.choices)
+            self._settings_panel.set_options(plan.options.keep_unmatched, plan.options.remove_blank_lines)
+            return set(plan.checked)
+        self._settings_panel.set_options(True, True)
+        return None
 
     def _report_scan_error(self, error) -> None:
         """扫描失败：日志 + 弹窗双通道告知"""
@@ -313,6 +357,7 @@ class PureCodeMainWidget(QWidget):
 
     def _selection_changed(self) -> None:
         self._review.invalidate()
+        self._memory.schedule()
         self._apply_state()
 
     def _start_review(self, exporting: bool = False) -> None:
@@ -367,7 +412,7 @@ class PureCodeMainWidget(QWidget):
     def _ask_output_path(self) -> "str | None":
         """保存对话框：预填 {项目名}_code.docx"""
         project_name = Path(self._project_root).name
-        default_name = EXPORT_NAME_TEMPLATE.format(name=project_name)
+        default_name = self._memory.output or EXPORT_NAME_TEMPLATE.format(name=project_name)
         path, _filter = QFileDialog.getSaveFileName(
             self, self._tr("export", "save_title"), default_name,
             self._tr("export", "file_filter"))
@@ -427,6 +472,7 @@ class PureCodeMainWidget(QWidget):
 
     def _report_export_success(self, result: dict) -> None:
         """导出成功：记录跳过/无规则清单 + 完成日志 + 弹窗告知"""
+        self._memory.output_saved(result["output_path"])
         lines = [self._tr("task", "skipped_item", file=path) for path in result.get("skipped", [])]
         lines += [self._tr("task", "unmatched_item", file=path) for path in result.get("unmatched", [])]
         lines.append(self._tr("task", "export_done", count=result["file_count"], path=result["output_path"]))
@@ -559,6 +605,8 @@ class PureCodeMainWidget(QWidget):
         selected = self._tree_panel.checked_count() > 0
         self._pages.setCurrentIndex(int(bool(self._project_root)))
         self._header.set_project(self._project_root)
+        self._header.plans.setEnabled(ready)
+        self._welcome.resume.setEnabled(self._state == _UiState.IDLE)
         self._tree_panel.setEnabled(ready)
         self._review.set_enabled(ready, selected)
         for key, action in self._actions.items():
@@ -579,6 +627,7 @@ class PureCodeMainWidget(QWidget):
             action.setText(self._tr("toolbar", key))
         self._update_cancel()
         self._welcome.retranslate()
+        self._welcome.recent(self._memory.last)
         self._header.set_project(self._project_root)
         self._tree_panel.retranslate()
         self._settings_panel.retranslate()
