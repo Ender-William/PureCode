@@ -71,10 +71,14 @@
   </group>
   <group name="sort">
     <text key="title">调整文件顺序</text>
-    <text key="hint">拖拽列表项或使用按钮，调整文件在文档中出现的先后顺序：</text>
+    <text key="hint">拖动文件，或按住 Ctrl / Shift 多选后移动。移动按完整清单排序。</text>
     <text key="move_up">上移</text>
     <text key="move_down">下移</text>
-    <text key="reset_default">恢复默认排序</text>
+    <text key="reset_default">恢复默认</text>
+    <text key="top">置顶</text>
+    <text key="bottom">置底</text>
+    <text key="search">查找文件，移动后显示完整顺序</text>
+    <text key="selection">已选 {count} 个，共 {total} 个文件</text>
   </group>
   <group name="language">
     <text key="title">语言设置</text>

@@ -71,10 +71,14 @@
   </group>
   <group name="sort">
     <text key="title">Adjust File Order</text>
-    <text key="hint">Drag list items or use the buttons to adjust the order in which files appear in the document:</text>
-    <text key="move_up">Move Up</text>
-    <text key="move_down">Move Down</text>
-    <text key="reset_default">Reset to Default Order</text>
+    <text key="hint">Drag files or use Ctrl / Shift to select several. Moves apply to the full list.</text>
+    <text key="move_up">Up</text>
+    <text key="move_down">Down</text>
+    <text key="reset_default">Reset</text>
+    <text key="top">Top</text>
+    <text key="bottom">Bottom</text>
+    <text key="search">Find files. Moving restores the full list.</text>
+    <text key="selection">{count} selected · {total} files</text>
   </group>
   <group name="language">
     <text key="title">Language Settings</text>
