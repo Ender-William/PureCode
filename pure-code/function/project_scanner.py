@@ -43,6 +43,7 @@ class ScanResult:
     files: list[str] = field(default_factory=list)
     extension_counts: dict[str, int] = field(default_factory=dict)
     recognized: set[str] = field(default_factory=set)
+    stamps: dict[str, str] = field(default_factory=dict)
 
 
 class ProjectScanner:
@@ -59,7 +60,7 @@ class ProjectScanner:
         """
         self._logger = logger
 
-    def scan(self, root: "str | Path") -> ScanResult:
+    def scan(self, root: "str | Path", *, track_changes: bool = False) -> ScanResult:
         """
         扫描项目目录
 
@@ -76,7 +77,7 @@ class ProjectScanner:
         if not root_path.is_dir():
             raise NotADirectoryError(f"无效的项目目录: {root}")
         result = ScanResult(root=str(root_path))
-        self._walk(root_path, result)
+        self._walk(root_path, result, track_changes)
         self._log_info(f"扫描完成: {root_path}，共 {len(result.files)} 个文件")
         return result
 
@@ -96,7 +97,7 @@ class ProjectScanner:
         names = {normalize_extension(ext) if ext else NO_EXTENSION for ext in selected_extensions}
         return [rel for rel in files if Path(rel).suffix.lower() in names]
 
-    def _walk(self, root_path: Path, result: ScanResult) -> None:
+    def _walk(self, root_path: Path, result: ScanResult, track_changes: bool) -> None:
         """os.walk 自顶向下遍历，目录与文件名就地排序形成默认顺序"""
         for dir_path, dir_names, file_names in os.walk(
             root_path, onerror=self._on_walk_error
@@ -112,10 +113,19 @@ class ProjectScanner:
                 absolute = Path(dir_path) / file_name
                 relative = absolute.relative_to(root_path).as_posix()
                 result.files.append(relative)
-                extension = absolute.suffix.lower()
-                result.extension_counts[extension] = (
-                    result.extension_counts.get(extension, 0) + 1
-                )
+                if track_changes:
+                    result.stamps[relative] = self._stamp(absolute)
+                ext = absolute.suffix.lower()
+                result.extension_counts[ext] = result.extension_counts.get(ext, 0) + 1
+
+    def _stamp(self, path: Path) -> str:
+        """仅读尺寸和最后修改时间。无法取元信息时按变化处理。"""
+        try:
+            meta = path.lstat()
+            return f"{meta.st_size}:{meta.st_mtime_ns}"
+        except OSError as error:
+            self._log_warning(f"读取文件元信息失败：{path.name}（{error}）")
+            return ""
 
     def _on_walk_error(self, error: OSError) -> None:
         """os.walk 错误回调：目录不可读等异常跳过并记 WARNING，不中断扫描"""
