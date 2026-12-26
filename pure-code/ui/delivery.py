@@ -1,5 +1,6 @@
 """Word 模板编辑与最近一次成功导出结果的打开操作。"""
 
+from html import escape
 from pathlib import Path
 from typing import Callable
 
@@ -12,7 +13,7 @@ from InstructionX_UIKit.components import Message
 
 from ..function.document_options import DocumentOptions
 from ..function.page_selection import PagePreview, PageRange
-from .controls import Elided, Tool
+from .controls import Elided, Glyph, SMALL_ICON, Tool
 from .document_dialog import DocumentDialog
 from .page_dialog import PageDialog
 from .project_memory import ProjectMemory
@@ -38,6 +39,7 @@ class ResultBar(QWidget):
         row = QHBoxLayout(self)
         row.setSpacing(T("layout.inline.gap"))
         row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(Glyph("check-circle", SMALL_ICON, self, "color.success"))
         row.addWidget(self.name, 1)
         row.addWidget(self.document)
         row.addWidget(self.directory)
@@ -51,7 +53,9 @@ class ResultBar(QWidget):
     def saved(self, path: str) -> None:
         """路径过长时省略中段，悬停显示全名。仅为支持的文档类型启用打开。"""
         self._path = Path(path).absolute()
-        self.name.display(str(self._path))
+        self.name.display(self._path.name)
+        self.name.setToolTip(escape(str(self._path)))
+        self.name.setAccessibleName(str(self._path))
         self.document.setEnabled(self._path.suffix.lower() in DOCUMENT_TYPES)
         self.show()
 

@@ -86,6 +86,8 @@
     <text key="cancelling">Cancelling…</text>
     <text key="cancelled">Task cancelled</text>
     <text key="cancel_failed">Could not cancel. The task is still running. Try again shortly.</text>
+    <text key="ready">DOCX saved · {count} included</text>
+    <text key="not_started">Task did not start</text>
   </group>
   <group name="sort">
     <text key="title">Adjust File Order</text>
@@ -335,5 +337,6 @@
     <text key="tip">Preview the actual pagination in Microsoft Word and save a PDF.</text>
     <text key="included">Included</text>
     <text key="omitted">Not selected</text>
+    <text key="ready">PDF saved · {pages} selected</text>
   </group>
 </texts>

@@ -164,8 +164,7 @@ class PureCodeMainWidget(QWidget):
 
     def _apply_plan(self, scan, plan: ProjectPlan) -> None:
         self._load_project(scan, set(plan.extensions), plan)
-        self._settings_panel.append_log(self._tr(
-            "project", "restored", count=self._tree_panel.checked_count()))
+        self._settings_panel.record("project", "restored", count=self._tree_panel.checked_count())
 
     def flush_project(self) -> None:
         """卸载时提交最后一次仍待合并的用户选择。"""
@@ -247,8 +246,7 @@ class PureCodeMainWidget(QWidget):
             self._memory.schedule()
         finally:
             dialog.deleteLater()
-        self._settings_panel.append_log(
-            self._tr("task", "order_applied", count=len(self._custom_order)))
+        self._settings_panel.record("task", "order_applied", count=len(self._custom_order))
 
     def _on_language_settings(self) -> None:
         """语言设置"""
@@ -279,7 +277,7 @@ class PureCodeMainWidget(QWidget):
         self.flush_project()
         self._set_state(_UiState.SCANNING)
         self._settings_panel.clear_log()
-        self._settings_panel.append_log(self._tr("task", "scanning"))
+        self._settings_panel.record("task", "scanning")
         self._submit_task(TASK_NAME_SCAN, self._service.scan_project,
                           self._on_scan_finished, args=(directory,))
 
@@ -327,6 +325,8 @@ class PureCodeMainWidget(QWidget):
 
     def _restore_project_state(self) -> None:
         """新目录尚未确认时，保留原项目的文件树、勾选和排序。"""
+        if self._state == _UiState.SCANNING:
+            self._settings_panel.reset_progress()
         self._set_state(_UiState.READY if self._project_root else _UiState.IDLE)
 
     def _load_project(self, scan, selected_extensions: set[str], plan: ProjectPlan | None = None,
@@ -343,8 +343,7 @@ class PureCodeMainWidget(QWidget):
         self._settings_panel.reset_progress()
         self._tree_panel.load_files(files, checked, refilter=refilter)
         self._set_state(_UiState.READY)
-        self._settings_panel.append_log(self._tr(
-            "task", "scan_done", total=len(scan.files), loaded=len(files)))
+        self._settings_panel.record("task", "scan_done", total=len(scan.files), loaded=len(files))
 
     def _bind_project(self, scan, plan: ProjectPlan | None) -> set[str] | None:
         self._memory.start(scan, plan)
@@ -360,7 +359,7 @@ class PureCodeMainWidget(QWidget):
 
     def _report_scan_error(self, error) -> None:
         """扫描失败：日志 + 弹窗双通道告知"""
-        self._settings_panel.append_log(self._tr("task", "scan_failed", error=error))
+        self._settings_panel.record("task", "scan_failed", error=str(error))
         if self._logger is not None:
             self._logger.error(MODULE_NAME, f"目录扫描失败: {error}")
         self._show_info(self._tr("task", "scan_failed_title"),
@@ -383,7 +382,7 @@ class PureCodeMainWidget(QWidget):
         self._set_state(_UiState.CHECKING)
         self._write_phase_logged = False
         self._settings_panel.begin_progress()
-        self._settings_panel.append_log(self._tr("workspace", "working"))
+        self._settings_panel.record("workspace", "working")
         self._submit_task(TASK_NAME_REVIEW, self._service.review_files,
                           partial(self._review_finished, continuation),
                           (self._project_root, files, self._review.options(),
@@ -433,14 +432,14 @@ class PureCodeMainWidget(QWidget):
             Message.warning(self, self._tr("review", "none"))
             return
         self._set_state(_UiState.EXPORTING)
-        self._settings_panel.waiting(self._tr("page", "loading"))
+        self._settings_panel.waiting("loading")
         self._submit_task(TASK_NAME_PREVIEW, self._service.preview_document, self._on_export_finished,
                           (self._project_root, self._ordered_checked_files(), self._review.options(),
                            report.revision, self._delivery.current()))
 
     def _choose_pages(self, proof: PagePreview) -> None:
         """分页结果限定在当前预览，用户确认保存后再提交后台选页任务。"""
-        self._settings_panel.append_log(self._tr("page", "summary", pages=proof.total))
+        self._settings_panel.record("page", "summary", pages=proof.total)
         try:
             choice = self._delivery.choose_pages(proof)
         except OSError as exc:
@@ -449,7 +448,8 @@ class PureCodeMainWidget(QWidget):
         if choice is None:
             return
         self._set_state(_UiState.EXPORTING)
-        self._settings_panel.waiting(self._tr("page", "saving"))
+        self._delivery.result.hide()
+        self._settings_panel.waiting("saving")
         self._submit_task(TASK_NAME_PDF, self._service.save_pages, self._on_export_finished,
                           (proof, self._project_root, self._ordered_checked_files(), *choice))
 
@@ -467,7 +467,8 @@ class PureCodeMainWidget(QWidget):
         self._set_state(_UiState.EXPORTING)
         self._write_phase_logged = False
         self._settings_panel.begin_progress()
-        self._settings_panel.append_log(self._tr("task", "exporting"))
+        self._delivery.result.hide()
+        self._settings_panel.record("task", "exporting")
         self._submit_task(
             TASK_NAME_EXPORT, partial(self._service.run_export, options=self._review.options(),
                                       document=self._delivery.current(),
@@ -488,12 +489,11 @@ class PureCodeMainWidget(QWidget):
             return
         if not current and done < total and not self._write_phase_logged:
             self._write_phase_logged = True
-            self._settings_panel.append_log(self._tr("task", "writing_docx"))
+            self._settings_panel.record("task", "writing_docx")
         value = percentage(current, done, total, self._write_phase_logged, self._state == _UiState.CHECKING)
         self._settings_panel.set_progress(value, 100)
         if current:
-            self._settings_panel.append_log(self._tr(
-                "task", "progress_item", done=done + 1, total=total, file=current))
+            self._settings_panel.record("task", "progress_item", done=done + 1, total=total, file=current)
 
     def _on_export_finished(self, _task_id, status, result, error) -> None:
         """导出任务回调（工作线程）：封送至 UI 线程处理"""
@@ -524,6 +524,7 @@ class PureCodeMainWidget(QWidget):
         if "pages" in result:
             text = self._tr("page", "success", pages=result["pages"], path=result["output_path"])
             self._settings_panel.append_log(text)
+            self._settings_panel.set_status("page", "ready", pages=result["pages"])
             self._show_info(self._tr("export", "done_title"), text)
             return
         self._memory.output_saved(result["output_path"])
@@ -531,6 +532,7 @@ class PureCodeMainWidget(QWidget):
         lines += [self._tr("task", "unmatched_item", file=path) for path in result.get("unmatched", [])]
         lines.append(self._tr("task", "export_done", count=result["file_count"], path=result["output_path"]))
         self._settings_panel.append_log("\n".join(lines))
+        self._settings_panel.set_status("task", "ready", count=result["file_count"])
         self._show_info(self._tr("export", "done_title"), self._tr(
             "export", "done_msg", count=result["file_count"],
             path=result["output_path"]))
@@ -539,6 +541,7 @@ class PureCodeMainWidget(QWidget):
         """导出失败：日志 + 弹窗双通道告知"""
         reason = self._export_recovery_message(str(error))
         self._settings_panel.append_log(self._tr("task", "export_failed", error=reason or error))
+        self._settings_panel.set_status("export", "fail_title")
         if self._logger is not None:
             self._logger.error(MODULE_NAME, f"导出任务失败: {error}")
         self._show_info(self._tr("export", "fail_title"),
@@ -608,7 +611,7 @@ class PureCodeMainWidget(QWidget):
         if self._review.report is None:
             self._review.invalidate()
         self._settings_panel.reset_progress()
-        self._settings_panel.append_log(self._tr("task", "cancelled"))
+        self._settings_panel.record("task", "cancelled")
         Message.info(self, self._tr("task", "cancelled"))
         return True
 
@@ -625,6 +628,7 @@ class PureCodeMainWidget(QWidget):
         message = (self._tr("task", "submit_failed", error=error) if error is not None
                    else self._tr("task", "submit_rejected"))
         self._settings_panel.append_log(message)
+        self._settings_panel.set_status("task", "not_started")
         title = (self._tr("export", "fail_title") if name in OUTPUT_TASKS
                  else self._tr("task", "scan_failed_title"))
         self._show_info(title, message)

@@ -86,6 +86,8 @@
     <text key="cancelling">正在取消…</text>
     <text key="cancelled">任务已取消</text>
     <text key="cancel_failed">暂时无法取消，任务仍在运行，请稍后重试。</text>
+    <text key="ready">已导出 {count} 个文件</text>
+    <text key="not_started">任务未启动</text>
   </group>
   <group name="sort">
     <text key="title">调整文件顺序</text>
@@ -335,5 +337,6 @@
     <text key="tip">使用本机 Microsoft Word 查看实际分页，并可另存 PDF。</text>
     <text key="included">此页将保存</text>
     <text key="omitted">此页未选</text>
+    <text key="ready">已保存 PDF · {pages} 页</text>
   </group>
 </texts>

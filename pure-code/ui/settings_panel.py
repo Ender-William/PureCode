@@ -40,6 +40,7 @@ class SettingsPanel(Card):
 
     def _build_ui(self) -> None:
         """合并低频操作，仅在请求查看时展开完整日志。"""
+        self._status: tuple[str, str, dict] | None = None
         self._build_tools()
         self.options = QWidget(self)
         self._build_switches()
@@ -115,11 +116,11 @@ class SettingsPanel(Card):
         self._spinner.set_spinning(active)
         self._spinner.setVisible(active)
 
-    def waiting(self, text: str) -> None:
+    def waiting(self, key: str) -> None:
         """Word 不提供百分比，等待时使用不定进度，避免虚报完成度。"""
         self.reset_progress()
         self._spin(True)
-        self.append_log(text)
+        self.record("page", key)
 
     def begin_progress(self) -> None:
         """提交新任务时归零。"""
@@ -146,16 +147,28 @@ class SettingsPanel(Card):
         self._progress_bar.set_status("normal")
         self._progress_bar.setValue(0)
         self._progress_bar.hide()
+        self._status = None
+        self._progress_label.display("")
 
     def append_log(self, text: str) -> None:
-        """追加日志，在状态栏同步最后一条摘要。"""
+        """历史日志保留事件发生时的语言和完整路径。"""
         self._log_view.appendPlainText(text)
-        self._progress_label.display(text.rsplit("\n", 1)[-1])
+
+    def record(self, group: str, key: str, **params) -> None:
+        """同步记录日志并更新当前可重译的进度提示。"""
+        self.append_log(self.set_status(group, key, **params))
+
+    def set_status(self, group: str, key: str, **params) -> str:
+        """保存摘要取词参数并返回完整文字，切换语言时不改写历史。"""
+        self._status = (group, key, params)
+        text = self._tr(group, key, **params)
+        self._progress_label.display(text)
+        return text
 
     def clear_log(self) -> None:
         """清空历史日志与当前摘要。"""
         self._log_view.clear()
-        self._progress_label.display("")
+        self.reset_progress()
 
     def retranslate(self) -> None:
         """刷新开关、进度、清单和日志的可访问文字。"""
@@ -170,4 +183,7 @@ class SettingsPanel(Card):
         self.preview.setText(self._tr("word", "preview"))
         self.preview.setToolTip(self._tr("page", "tip"))
         self.recheck.describe(self._tr("workspace", "recheck"))
+        if self._status:
+            group, key, params = self._status
+            self.set_status(group, key, **params)
         self.review.retranslate()
