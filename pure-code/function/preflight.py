@@ -43,7 +43,8 @@ def _decide(issues: list[Issue], action: Action, keep_unmatched: bool, code: str
         return False
     if action != Action.AUTO:
         return True
-    return Issue.PRIVATE not in issues and (keep_unmatched or Issue.UNKNOWN not in issues)
+    return (Issue.PRIVATE not in issues and Issue.UNCERTAIN not in issues
+            and (keep_unmatched or Issue.UNKNOWN not in issues))
 
 
 class Preflight:
@@ -86,9 +87,10 @@ class Preflight:
         issues = _warnings(path, rule)
         code = source.text
         if choice.action != Action.ORIGINAL:
-            code = self._stripper.strip(code, rule) if rule else code
-            if self._options.remove_blank_lines:
-                code = "\n".join(line for line in code.split("\n") if line.strip())
+            result = self._stripper.process(code, rule, self._options.remove_blank_lines)
+            code = result.code
+            if result.uncertain:
+                issues.append(Issue.UNCERTAIN)
         included = _decide(issues, choice.action, self._options.keep_unmatched, code)
         return Entry(relative, language, source, code, tuple(issues), included, choice)
 

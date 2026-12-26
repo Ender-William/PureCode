@@ -87,7 +87,7 @@
   <group name="language">
     <text key="title">语言规则</text>
     <text key="add">添加语言</text>
-    <text key="hint">多个记号用空格分隔，块注释按起止成对填写。保存立即生效，关闭窗口不会撤销已保存的修改。</text>
+    <text key="hint">记号用空格分隔，块注释按起止成对填写。标准 Python 按语法识别文档字符串。保存立即生效。</text>
     <text key="name">语言名称</text>
     <text key="extensions">文件扩展名</text>
     <text key="line_comments">单行注释符</text>
@@ -188,7 +188,7 @@
     <text key="empty">处理后无正文</text>
     <text key="excluded">手动排除</text>
     <text key="original">保留原文</text>
-    <text key="uncertain">语法待复核</text>
+    <text key="uncertain">语法待复核，保留原文</text>
     <text key="dependency">可能是外部依赖</text>
   </group>
 </texts>

@@ -87,7 +87,7 @@
   <group name="language">
     <text key="title">Language rules</text>
     <text key="add">Add Language</text>
-    <text key="hint">Separate tokens with spaces and enter block markers in pairs. Saved changes take effect immediately and survive closing.</text>
+    <text key="hint">Separate tokens with spaces, and enter block markers in pairs. Standard Python uses syntax-aware docstrings. Saving applies immediately.</text>
     <text key="name">Language Name</text>
     <text key="extensions">File Extensions</text>
     <text key="line_comments">Line Comment Tokens</text>
@@ -188,7 +188,7 @@
     <text key="empty">Empty result</text>
     <text key="excluded">Excluded</text>
     <text key="original">Original</text>
-    <text key="uncertain">Check syntax</text>
+    <text key="uncertain">Syntax unclear, original kept</text>
     <text key="dependency">Possible dependency</text>
   </group>
 </texts>

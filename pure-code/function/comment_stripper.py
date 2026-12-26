@@ -1,8 +1,8 @@
 """
 PureCode 去注释引擎
 
-规则驱动的单遍扫描状态机：由 LanguageRule 数据（见 function/models.py）
-完全决定词法行为，不硬编码任何具体语言——新增语言只需新增规则数据。
+默认 Python 使用语法树与词法记号。通用规则使用逐字符状态机，
+保留用户的自定义注释和字符串界定符。
 
 设计要点：
 - 状态四态：NORMAL / IN_STRING / IN_LINE_COMMENT / IN_BLOCK_COMMENT；
@@ -18,6 +18,7 @@ PureCode 去注释引擎
   行尾注释剥离后去除尾部空白。
 """
 
+from dataclasses import dataclass, field
 from enum import Enum, auto
 
 from .models import (
@@ -28,6 +29,11 @@ from .models import (
     FIELD_NESTED_BLOCK,
     FIELD_STRING_DELIMITERS,
 )
+
+from .operation import checkpoint
+from .python_cleaner import clean_python, standard_python
+
+SCAN_STEP = 4096
 
 
 class _State(Enum):
@@ -48,22 +54,8 @@ class _StripSession:
     """
 
     def __init__(self, rule: dict) -> None:
-        """
-        编译规则为按长度降序的记号表（最长匹配优先）
-
-        Args:
-            rule: 生效语言规则（须已通过 models.validate_rule）
-        """
-        self._string_delims = sorted(
-            rule[FIELD_STRING_DELIMITERS], key=len, reverse=True)
-        self._docstring_delims = sorted(
-            rule.get(FIELD_DOCSTRINGS) or [], key=len, reverse=True)
-        self._line_tokens = sorted(
-            rule[FIELD_LINE_COMMENTS], key=len, reverse=True)
-        self._block_pairs = sorted(
-            rule[FIELD_BLOCK_COMMENTS], key=lambda pair: len(pair[0]), reverse=True)
-        self._escape = rule[FIELD_ESCAPE_CHAR]
-        self._nested = bool(rule[FIELD_NESTED_BLOCK])
+        """编译已校验的规则，将同类记号按长度降序排列。"""
+        self._prepare(rule)
         self._state = _State.NORMAL
         self._string_end = ""
         self._block_start = ""
@@ -74,16 +66,25 @@ class _StripSession:
         self._had_comment = False
         self._source = ""
 
-    def run(self, source: str) -> str:
-        """
-        执行剥离扫描
+    def _prepare(self, rule: dict) -> None:
+        self._string_delims = sorted(
+            rule[FIELD_STRING_DELIMITERS], key=len, reverse=True)
+        self._docstring_delims = sorted(
+            rule.get(FIELD_DOCSTRINGS) or [], key=len, reverse=True)
+        self._line_tokens = sorted(
+            rule[FIELD_LINE_COMMENTS], key=len, reverse=True)
+        self._block_pairs = sorted(
+            rule[FIELD_BLOCK_COMMENTS], key=lambda pair: len(pair[0]), reverse=True)
+        self._escape = rule[FIELD_ESCAPE_CHAR]
+        self._nested = bool(rule[FIELD_NESTED_BLOCK])
 
-        Args:
-            source: 源码文本
+    @property
+    def unfinished(self) -> bool:
+        """未闭合的语法结构需要保留原文以待复核。"""
+        return self._state in {_State.IN_BLOCK_COMMENT, _State.IN_STRING}
 
-        Returns:
-            剥离注释后的文本（行尾统一为 \n）
-        """
+    def run(self, source: str, remove_blank_lines: bool = False) -> str:
+        """逐字符扫描，只在字符串外移除空行。"""
         self._source = source
         handlers = {
             _State.NORMAL: self._step_normal,
@@ -93,9 +94,13 @@ class _StripSession:
         }
         index = 0
         while index < len(source):
+            if index % SCAN_STEP == 0:
+                checkpoint()
             index = handlers[self._state](index)
         if self._line_buf or self._had_comment:
             self._flush_line()
+        if remove_blank_lines:
+            return "\n".join(line for line in self._out_lines if line.strip())
         return "\n".join(self._out_lines)
 
     def _step_normal(self, index: int) -> int:
@@ -233,23 +238,39 @@ class _StripSession:
         self._had_comment = False
 
 
-class CommentStripper:
-    """
-    去注释引擎门面
+@dataclass(frozen=True, slots=True)
+class Cleaned:
+    """清理结果。语法不确定时保留原始文本并明确标记。"""
 
-    对每个源文件创建一次扫描会话执行剥离；纯内存处理，不修改原文件。
-    无匹配规则的文件由调用方决定原样保留或跳过（引擎不处理）。
-    """
+    code: str = field(repr=False)
+    uncertain: bool = False
+
+
+class CommentStripper:
+    """每个文件独立会话。标准 Python 与通用规则均提供一致的预览入口。"""
 
     def strip(self, source: str, rule: dict) -> str:
-        """
-        按语言规则剥离源码注释
+        """按已有纯文本接口移除注释，保留通用规则处理不完整代码片段的语义。"""
+        text = _normalize(source)
+        if standard_python(rule):
+            result = clean_python(text, rule, False)
+            return text if result is None else result
+        return _StripSession(rule).run(text)
 
-        Args:
-            source: 源码文本
-            rule: 生效语言规则（字段见 function/models.py）
+    def process(self, source: str, rule: dict | None, remove_blank_lines: bool = False) -> Cleaned:
+        """为清单、试跑与导出生成正文，无法可靠完成时返回带复核标记的原文。"""
+        text = _normalize(source)
+        if rule is None:
+            code = "\n".join(line for line in text.split("\n") if line.strip()) if remove_blank_lines else text
+            return Cleaned(code)
+        if standard_python(rule):
+            result = clean_python(text, rule, remove_blank_lines)
+            return Cleaned(text, True) if result is None else Cleaned(result)
+        session = _StripSession(rule)
+        code = session.run(text, remove_blank_lines)
+        return Cleaned(text, True) if session.unfinished else Cleaned(code)
 
-        Returns:
-            剥离注释后的文本
-        """
-        return _StripSession(rule).run(source)
+
+def _normalize(source: str) -> str:
+    """统一外部试跑与实际读取的换行。"""
+    return source.replace("\r\n", "\n").replace("\r", "\n")
