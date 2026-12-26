@@ -85,9 +85,9 @@
     <text key="selection">{count} selected · {total} files</text>
   </group>
   <group name="language">
-    <text key="title">Language Settings</text>
+    <text key="title">Language rules</text>
     <text key="add">Add Language</text>
-    <text key="hint">Separate multiple tokens with spaces; write block comments as start/end pairs, e.g. /* */; docstring delimiters are stripped only at line start (indentation allowed)</text>
+    <text key="hint">Separate tokens with spaces and enter block markers in pairs. Saved changes take effect immediately and survive closing.</text>
     <text key="name">Language Name</text>
     <text key="extensions">File Extensions</text>
     <text key="line_comments">Line Comment Tokens</text>
@@ -95,9 +95,9 @@
     <text key="string_delimiters">String Delimiters</text>
     <text key="docstrings">Docstring Delimiters</text>
     <text key="nested_block">Nested Block Comments</text>
-    <text key="save">Save</text>
+    <text key="save">Save rule</text>
     <text key="delete">Delete</text>
-    <text key="restore_default">Restore Built-in Default</text>
+    <text key="restore_default">Reset</text>
     <text key="tag_builtin"> (built-in)</text>
     <text key="tag_overridden"> (built-in, modified)</text>
     <text key="confirm_delete_title">Delete Language</text>
@@ -111,6 +111,17 @@
     <text key="storage_error">Could not access language rules. Reopen Language Settings, check your rules and try again. See the logs for details.</text>
     <text key="memory_only">Storage is unavailable. Changes apply only in this view and will be lost when the plugin closes or reloads.</text>
     <text key="restored">Restored to built-in default</text>
+    <text key="copy">Save as…</text>
+    <text key="duplicate_name">“{name}” already exists. Select the existing rule to edit it, or choose another name.</text>
+    <text key="duplicate_ext">{name} handles {ext} first. Remove this extension or edit the existing rule.</text>
+    <text key="discard_title">Unsaved changes</text>
+    <text key="discard_prompt">Discard the unsaved changes? Return to the form to save the rule.</text>
+    <text key="discard">Discard</text>
+    <text key="back">Keep editing</text>
+    <text key="save_close">Save and close</text>
+    <text key="rename">Rename and save</text>
+    <text key="copy_hint">Rule copied. Enter a new name and extensions.</text>
+    <text key="effective">{ext} is handled by {name}</text>
   </group>
   <group name="workspace">
     <text key="subtitle">Source document workspace</text>
