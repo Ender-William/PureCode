@@ -259,11 +259,11 @@ class PureCodeMainWidget(QWidget):
         except RuleStorageError:
             Message.error(self, self._tr("language", "storage_error"))
             return
+        dialog.rules_changed.connect(self._review.invalidate)
         try:
             dialog.exec()
         finally:
             dialog.deleteLater()
-            self._review.invalidate()
 
     def _on_start_export(self) -> None:
         """开始导出"""
@@ -307,8 +307,15 @@ class PureCodeMainWidget(QWidget):
         self._memory.restore(scan, fresh, self._restore_project_state)
 
     def _refilter_project(self) -> None:
-        if self._scan is not None:
-            self._choose_types(self._scan, self._extensions, self._memory.patterns)
+        """应用新保存的语言规则，保留当前类型选择直到用户确认。"""
+        if self._scan is None:
+            return
+        try:
+            self._service.refresh_recognized(self._scan)
+        except RuleStorageError:
+            Message.error(self, self._tr("language", "storage_error"))
+            return
+        self._choose_types(self._scan, self._extensions, self._memory.patterns)
 
     def _choose_types(self, scan, selected: set[str], patterns: tuple[str, ...] = ()) -> None:
         """先确认有效类型，取消或清空时不替换原项目。"""

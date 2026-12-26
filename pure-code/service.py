@@ -81,9 +81,13 @@ class PureCodeService:
     def scan_project(self, project_dir: "str | Path") -> ScanResult:
         """扫描项目目录（扩展名统计 + 默认顺序文件列表）"""
         result = self._scanner.scan(project_dir, track_changes=True)
-        rules = self._rule_store.snapshot()
-        result.recognized = {ext for ext in result.extension_counts if rules.rule_for_extension(ext)}
+        self.refresh_recognized(result)
         return result
+
+    def refresh_recognized(self, scan: ScanResult) -> None:
+        """按最新规则刷新已扫描类型，不重新遍历磁盘。读取失败保留原值并上抛 RuleStorageError。"""
+        rules = self._rule_store.snapshot()
+        scan.recognized = {ext for ext in scan.extension_counts if rules.rule_for_extension(ext)}
 
     def filter_files(self, files: list[str], extensions: set[str], patterns: tuple[str, ...] = ()) -> list[str]:
         """按文件类型和当前项目排除条件过滤，保持原始顺序。"""
