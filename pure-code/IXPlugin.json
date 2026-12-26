@@ -1,7 +1,7 @@
 {
   "id": "pure-code",
   "name": "PureCode",
-  "version": "release.1.0.0",
+  "version": "release.1.0.1",
   "compatible_framework_versions": ["alpha.1.1.4"],
   "main": "entrance.py",
   "description": {
