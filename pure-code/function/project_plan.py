@@ -4,6 +4,7 @@ import ntpath
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .exclusions import Exclusions, normalize_patterns
 from .manifest import Action, Choice, ReviewOptions
 from .source_reader import MANUAL_ENCODINGS, is_private
 
@@ -86,7 +87,7 @@ class ProjectPlan:
                                 _choices(data["choices"]))
         return cls(stamps, _strings(data["extensions"]), _strings(data["checked"], True),
                    _strings(data["order"], True), options, data["output"],
-                   data["document"], _strings(data["patterns"]))
+                   data["document"], normalize_patterns(_strings(data["patterns"])))
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +105,10 @@ class ProjectChanges:
     def compare(cls, plan: ProjectPlan, stamps: dict[str, str]) -> "ProjectChanges":
         """已有勾选、排序按当前扫描求交，变化文件不自动沿用过去的放行决定。"""
         previous = plan.stamps
+        if plan.patterns:
+            excluded = Exclusions(plan.patterns)
+            previous = {path: meta for path, meta in previous.items() if not excluded.matches(path)}
+            stamps = {path: meta for path, meta in stamps.items() if not excluded.matches(path)}
         added = tuple(path for path in stamps if path not in previous)
         missing = tuple(path for path in previous if path not in stamps)
         changed = tuple(path for path, value in stamps.items()
