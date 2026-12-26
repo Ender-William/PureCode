@@ -1,5 +1,6 @@
 """支持三态选择、搜索和批量操作的 UIKit 项目文件树。"""
 
+from html import escape
 from typing import Callable
 
 from PySide6.QtCore import QSignalBlocker, QSize, Qt, QTimer, Signal
@@ -9,6 +10,8 @@ from InstructionX_UIKit import T, ThemeManager
 from InstructionX_UIKit.components import Card, Tree
 from InstructionX_UIKit.icons import get_icon
 
+from ..function.manifest import Manifest
+from ..function.source_reader import EmptyKind
 from .controls import Elided, IconTool, Search, Tool
 
 PATH_SEPARATOR = "/"
@@ -31,6 +34,7 @@ class FileTreePanel(Card):
         self._directories: dict[tuple, QTreeWidgetItem] = {}
         self._checked: set[str] = set()
         self._deselected: set[str] = set()
+        self._empty_files: dict[str, EmptyKind] = {}
         self._tree = Tree(checkable=True, parent=self)
         self._tree.setUniformRowHeights(True)
         self._tree.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
@@ -72,12 +76,15 @@ class FileTreePanel(Card):
         self.clear_all.clicked.connect(lambda: self._mark_visible(UNCHECK))
         ThemeManager.instance().theme_changed.connect(self._icons)
 
-    def load_files(self, files: list[str], checked: set[str] | None = None, *, refilter: bool = False) -> None:
-        """按默认顺序加载相对路径，checked 缺省时全部勾选，空集合表示全不选。"""
+    def load_files(self, files: list[str], checked: set[str] | None = None, *, refilter: bool = False,
+                   zero_bytes: set[str] | None = None) -> None:
+        """加载路径，checked 缺省时全选。新扫描传入零字节集合，None 沿用上次检查。"""
         self._pending.stop()
         self._query.stop()
         if not refilter:
             self._deselected.clear()
+        if zero_bytes is not None:
+            self._empty_files = dict.fromkeys(zero_bytes, EmptyKind.ZERO_BYTES)
         with QSignalBlocker(self._tree), QSignalBlocker(self._search):
             self._search.clear()
             self._tree.clear()
@@ -104,6 +111,32 @@ class FileTreePanel(Card):
         if relative in self._checked:
             item.setCheckState(0, CHECK)
         self._paths[relative] = item
+        if relative in self._empty_files:
+            self._mark_empty(relative)
+
+    def apply_review(self, report: Manifest) -> None:
+        """用本次检查更新空文件标记，保留未勾选路径的上次结果且不改变选择。"""
+        with QSignalBlocker(self._tree):
+            for entry in report.entries:
+                path = entry.path
+                kind = entry.empty_kind if entry.is_empty_file else None
+                if self._empty_files.get(path) == kind:
+                    continue
+                if kind:
+                    self._empty_files[path] = kind
+                else:
+                    self._empty_files.pop(path)
+                self._mark_empty(path)
+
+    def _mark_empty(self, path: str) -> None:
+        """提示仅附在显示名后面，搜索、排序和定位仍使用原始相对路径。"""
+        item = self._paths.get(path)
+        if item is None:
+            return
+        kind = self._empty_files.get(path)
+        suffix = "  ·  " + self._tr("issue", kind.value) if kind else ""
+        item.setText(0, path.rsplit(PATH_SEPARATOR, 1)[-1] + suffix)
+        item.setToolTip(0, escape(path + suffix) if suffix else "")
 
     def _icons(self) -> None:
         """同一主题下复用目录图标，避免逐节点解析 SVG。"""
@@ -135,6 +168,9 @@ class FileTreePanel(Card):
                  (self.clear_all, self._tr("tree", "clear_visible")))
         for tool, hint in pairs:
             tool.describe(hint)
+        with QSignalBlocker(self._tree):
+            for path in self._empty_files:
+                self._mark_empty(path)
         self._update_stats()
 
     def locate(self, relative: str) -> None:

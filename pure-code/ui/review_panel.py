@@ -9,9 +9,9 @@ from InstructionX_UIKit import T
 from InstructionX_UIKit.components import ComboBox
 
 from ..function.manifest import Action, Choice, Entry, Manifest
-from ..function.source_reader import MANUAL_ENCODINGS
+from ..function.source_reader import MANUAL_ENCODINGS, EmptyKind
 from .controls import Caption, Elided, Glyph, IconTool, Tool
-from .review_table import ReviewTable
+from .review_table import ReviewTable, review_reasons
 
 METRICS = (("included", "success"), ("lines", "text.primary"),
            ("flagged", "warning.hover"), ("skipped", "text.secondary"))
@@ -65,8 +65,7 @@ class Decisions(QWidget):
         self.encoding.set_items([self._tr("review", "auto_encode"), *MANUAL_ENCODINGS])
         self.action.setAccessibleName(self._tr("review", "selected"))
         self.encoding.setAccessibleName(self._tr("review", "encoding"))
-        self.compare.setToolTip(self._tr("compare", "preview"))
-        self.compare.setAccessibleName(self.compare.toolTip())
+        self.compare.setAccessibleName(self._tr("compare", "preview"))
         self.focus_file.describe(self._tr("workspace", "locate"))
         self._fit_actions()
         self.select(self._entry)
@@ -77,20 +76,33 @@ class Decisions(QWidget):
         self._fit_actions()
 
     def _fit_actions(self) -> None:
-        self.compare.setText(self.compare.toolTip() if self.width() >= COMPARE_TEXT_WIDTH else "")
+        self.compare.setText(self.compare.accessibleName() if self.width() >= COMPARE_TEXT_WIDTH else "")
 
     def select(self, entry: Entry | None) -> None:
         """载入选中行的处理方式与完整风险原因。"""
         self._entry = entry
-        self.compare.setEnabled(bool(entry and not entry.source.issue))
+        empty = bool(entry and entry.is_empty_file)
+        self.compare.setEnabled(bool(entry and not entry.source.issue and not empty))
+        self.compare.setToolTip(self._tr("review", "empty_source") if empty else self.compare.accessibleName())
         self.setVisible(entry is not None)
         if entry is None:
             return
-        reasons = [self._tr("issue", reason.value) for reason in entry.issues]
+        self._limit_choices(entry)
+        reasons = review_reasons(entry, self._tr)
         metadata = [entry.path, entry.language, entry.source.encoding, *reasons]
         self.path.display("   ·   ".join(filter(None, metadata)))
         self.action.setCurrentIndex(ACTIONS.index(entry.choice.action))
         self.encoding.setCurrentIndex(ENCODINGS.index(entry.choice.encoding))
+
+    def _limit_choices(self, entry: Entry) -> None:
+        """空源允许改回自动或手动排除。空白文件仍可尝试重新解码。"""
+        for action in (Action.INCLUDE, Action.ORIGINAL):
+            option = self.action.model().item(ACTIONS.index(action))
+            if option is not None:
+                option.setEnabled(not entry.is_empty_file)
+        fixed = entry.empty_kind in (EmptyKind.ZERO_BYTES, EmptyKind.BOM_ONLY)
+        self.encoding.setEnabled(not fixed or bool(entry.choice.encoding))
+        self.action.setToolTip(self._tr("review", "empty_source") if entry.is_empty_file else "")
 
     def _apply(self) -> None:
         if self._entry:
@@ -108,7 +120,6 @@ class ReviewPanel(QWidget):
     def __init__(self, tr: Callable, parent=None) -> None:
         super().__init__(parent)
         self._tr = tr
-        self._report = None
         self._metrics = {}
         self.stack = QStackedWidget(self)
         self.check = Tool("clipboard-check", self, "primary", "lg")
@@ -160,13 +171,12 @@ class ReviewPanel(QWidget):
 
     def display(self, report: Manifest | None) -> None:
         """更新统计和表格，失效时释放上次检查的源代码引用。"""
-        self._report = report
         self.stack.setCurrentIndex(int(report is not None))
         if report:
             summary = report.summary()
             for key, (value, _) in self._metrics.items():
                 value.setText(f"{summary[key]:,}")
-        self.files.populate(report.entries if report else (), reset=report is None)
+        self.files.populate(report)
 
     def retranslate(self) -> None:
         """重译统计、操作和检查指引。"""
