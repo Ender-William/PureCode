@@ -6,29 +6,32 @@
     <text key="acknowledge">知道了</text>
   </group>
   <group name="toolbar">
-    <text key="select_dir">选择项目目录</text>
-    <text key="sort_files">调整文件顺序</text>
-    <text key="language_settings">语言设置</text>
-    <text key="start_export">开始导出</text>
+    <text key="select_dir">打开项目</text>
+    <text key="sort_files">排序</text>
+    <text key="language_settings">语言规则</text>
+    <text key="start_export">导出 Word</text>
   </group>
   <group name="file_type">
     <text key="title">选择文件类型</text>
-    <text key="hint">检测到以下文件类型，请勾选需要参与导出的类型：</text>
+    <text key="hint">选择要加载的文件类型，稍后可以在文件树中调整。</text>
     <text key="select_all">全选</text>
     <text key="clear_all">清空</text>
     <text key="no_extension">（无扩展名）</text>
     <text key="item">{ext}（{count}）</text>
     <text key="empty">所选项目中未找到任何文件。</text>
+    <text key="recognized">已识别源码</text>
+    <text key="need_one">请至少选择一种文件类型</text>
+    <text key="summary">已选 {types} 种，共 {files} 个文件</text>
   </group>
   <group name="tree">
-    <text key="stats">已勾选 {checked} / {total} 个文件</text>
-    <text key="empty_hint">请通过工具栏选择项目目录</text>
+    <text key="stats">已选 {checked} / {total}</text>
+    <text key="empty_hint">暂无文件</text>
   </group>
   <group name="settings">
-    <text key="title">设置</text>
-    <text key="keep_unmatched">无匹配语言规则的文件原样保留（关闭则导出时跳过）</text>
-    <text key="remove_blank_lines">移除空行（导出的文档不保留任何空行）</text>
-    <text key="progress_title">导出进度</text>
+    <text key="title">处理选项</text>
+    <text key="keep_unmatched">保留未识别文件</text>
+    <text key="remove_blank_lines">移除空行</text>
+    <text key="progress_title">进度</text>
     <text key="log_title">处理日志</text>
   </group>
   <group name="export">
@@ -44,6 +47,8 @@
     <text key="empty_overwrite">没有可导出的正文，已保留原文档。请检查文件选择、语言规则和读取日志。</text>
     <text key="invalid_package">生成的 Word 文档未通过完整性检查，已停止保存。请重试，若仍失败请查看日志。</text>
     <text key="fail_msg">导出失败：{error}。请关闭正在使用目标文档的程序，检查保存路径和磁盘空间后重试。详情请查看日志。</text>
+    <text key="stale">检查后文件或语言规则有变动，请重新检查再导出。</text>
+    <text key="no_content">没有可导出的正文，请检查筛选、编码和处理方式。</text>
   </group>
   <group name="task">
     <text key="submit_rejected">后台任务系统繁忙或已停止，任务未启动。请稍后重试。</text>
@@ -57,7 +62,7 @@
     <text key="progress_item">（{done}/{total}）已处理：{file}</text>
     <text key="export_done">导出完成：{count} 个文件 → {path}</text>
     <text key="export_failed">导出失败：{error}</text>
-    <text key="skipped_item">已跳过（读取或解码失败）：{file}</text>
+    <text key="skipped_item">已跳过 {file}</text>
     <text key="unmatched_item">无语言规则：{file}</text>
     <text key="order_applied">已应用自定义文件顺序（{count} 个文件）</text>
   </group>
@@ -95,5 +100,72 @@
     <text key="storage_error">无法读写语言规则。请稍后重新打开语言设置，核对规则后重试。详情请查看日志。</text>
     <text key="memory_only">存储服务不可用，规则仅在当前界面生效，关闭或重载插件后会丢失。</text>
     <text key="restored">已恢复内置默认</text>
+  </group>
+  <group name="workspace">
+    <text key="subtitle">源码文档工作区</text>
+    <text key="intro">从项目源码生成 Word 文档</text>
+    <text key="intro_hint">选择一个本地项目，核对清理前后的代码，再按需要编排文档。</text>
+    <text key="step_files">选择源码</text>
+    <text key="step_files_hint">按类型筛选，勾选并排序</text>
+    <text key="step_review">检查内容</text>
+    <text key="step_review_hint">核对行数、编码和异常</text>
+    <text key="step_word">整理文档</text>
+    <text key="step_word_hint">调整版式，生成 Word</text>
+    <text key="private">仅在本机处理，源文件保持原样</text>
+    <text key="files">项目文件</text>
+    <text key="types">筛选文件类型</text>
+    <text key="check">检查文件</text>
+    <text key="recheck">重新检查</text>
+    <text key="working">正在检查文件…</text>
+    <text key="ready">选好文件后即可检查</text>
+    <text key="ready_hint">检查将列出每个文件的编码、行数和需要复核的内容。</text>
+    <text key="status">已选择 {count} 个文件</text>
+    <text key="locate">定位到文件树</text>
+    <text key="logs">日志</text>
+  </group>
+  <group name="review">
+    <text key="title">导出清单</text>
+    <text key="included">将导出</text>
+    <text key="skipped">跳过</text>
+    <text key="flagged">需留意</text>
+    <text key="lines">源码行</text>
+    <text key="path">相对路径</text>
+    <text key="language">语言</text>
+    <text key="encoding">编码</text>
+    <text key="count">原文 → 结果</text>
+    <text key="state">状态</text>
+    <text key="all">全部</text>
+    <text key="issues">仅看提示</text>
+    <text key="written">纳入</text>
+    <text key="omitted">跳过</text>
+    <text key="auto">按规则</text>
+    <text key="include">确认纳入</text>
+    <text key="original">保留原文</text>
+    <text key="exclude">排除此项</text>
+    <text key="auto_encode">自动编码</text>
+    <text key="no_issues">没有需要留意的文件</text>
+    <text key="none">没有可导出的正文，请调整选择或处理方式。</text>
+    <text key="confirm">请核对标记项。再次点击「导出 Word」将只写入已纳入的文件。</text>
+    <text key="clean">可导出</text>
+    <text key="filter">按路径查找</text>
+    <text key="selected">文件处理</text>
+    <text key="source_issue">该文件无法纳入，请检查编码或选择其他文件。</text>
+  </group>
+  <group name="issue">
+    <text key="outside">项目范围外或链接</text>
+    <text key="unreadable">无法读取</text>
+    <text key="large">超过 8 MiB</text>
+    <text key="budget">超过本批 64 MiB</text>
+    <text key="document">已有文档</text>
+    <text key="binary">疑似二进制</text>
+    <text key="decode">无法解码</text>
+    <text key="control">含无效控制符</text>
+    <text key="private">可能含私密配置</text>
+    <text key="unknown">未识别语言</text>
+    <text key="empty">处理后无正文</text>
+    <text key="excluded">手动排除</text>
+    <text key="original">保留原文</text>
+    <text key="uncertain">语法待复核</text>
+    <text key="dependency">可能是外部依赖</text>
   </group>
 </texts>
