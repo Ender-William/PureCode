@@ -5,6 +5,8 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path
 
+from .operation import checkpoint
+
 DOCX_SUFFIX = ".docx"
 INVALID_PACKAGE = "生成的 Word 文档未通过完整性检查，已停止保存。"
 
@@ -38,6 +40,7 @@ class OutputTarget:
         """核对项目根目录与有序输入清单，冲突抛出 OutputConflictError，查询失败抛出 OSError。"""
         project = root.absolute()
         for relative in ordered_files:
+            checkpoint()
             source = Path(os.path.abspath(project / relative))
             if source == self.path or self._same_file(source):
                 raise OutputConflictError(OutputConflictError.SOURCE)

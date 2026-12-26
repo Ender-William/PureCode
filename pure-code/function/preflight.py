@@ -9,6 +9,7 @@ from utils.i_logger import ILogger
 
 from .comment_stripper import CommentStripper
 from .manifest import Action, Choice, Entry, Manifest, ReviewOptions
+from .operation import checkpoint
 from .rule_snapshot import RuleSnapshot
 from .source_reader import MAX_BATCH_BYTES, Issue, Source, is_private
 
@@ -64,6 +65,7 @@ class Preflight:
         budget = MAX_BATCH_BYTES
         for index, relative in enumerate(files):
             progress(relative, index, len(files))
+            checkpoint()
             choice = self._options.choices.get(relative, Choice())
             source = (Source(issue=Issue.EXCLUDED) if choice.action == Action.EXCLUDE
                       else self._read(root, relative, choice.encoding, budget))

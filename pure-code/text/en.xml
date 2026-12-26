@@ -62,12 +62,16 @@
     <text key="scan_failed">Directory scan failed: {error}</text>
     <text key="exporting">Exporting code document...</text>
     <text key="writing_docx">Generating Word document...</text>
-    <text key="progress_item">({done}/{total}) Processed: {file}</text>
+    <text key="progress_item">Checking {done}/{total} · {file}</text>
     <text key="export_done">Export completed: {count} files -&gt; {path}</text>
     <text key="export_failed">Export failed: {error}</text>
     <text key="skipped_item">Skipped {file}</text>
     <text key="unmatched_item">No language rule: {file}</text>
     <text key="order_applied">Custom file order applied ({count} files)</text>
+    <text key="cancel">Cancel task</text>
+    <text key="cancelling">Cancelling…</text>
+    <text key="cancelled">Task cancelled</text>
+    <text key="cancel_failed">Could not cancel. The task is still running. Try again shortly.</text>
   </group>
   <group name="sort">
     <text key="title">Adjust File Order</text>

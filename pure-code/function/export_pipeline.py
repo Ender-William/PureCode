@@ -13,8 +13,9 @@ from utils.i_logger import ILogger
 
 from .comment_stripper import CommentStripper
 from .document_exporter import DocxExporter, FileBlock
-from .output_guard import OutputConflictError, OutputTarget
 from .manifest import Manifest, ReviewOptions
+from .operation import checkpoint
+from .output_guard import OutputConflictError, OutputTarget
 from .preflight import Preflight
 from .rule_store import RuleStore
 from .source_reader import Source, read_source
@@ -60,6 +61,7 @@ class ExportPipeline:
         report = builder.inspect(Path(root), files,
                                  lambda *args: self._report_progress(progress, *args))
         self._report_progress(progress, "", len(files), len(files))
+        checkpoint()
         return report
 
     def run(

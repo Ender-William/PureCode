@@ -16,6 +16,7 @@ from docx.shared import Cm, Pt
 from utils.i_logger import ILogger
 
 from .atomic_output import save_atomically
+from .operation import checkpoint
 from .output_guard import OutputConflictError, OutputTarget
 
 # ===== 排版常量 =====
@@ -49,9 +50,7 @@ class DocxExporter:
         self, output_path: str | Path, project_name: str, file_blocks: list[FileBlock],
         progress: WriteProgressCallback | None = None,
     ) -> None:
-        """用项目名与有序文件块生成 Word 文档，按块回调进度，完整写入后替换目标。
-        目标冲突或空正文覆盖已有文档时抛出 OutputConflictError，写入失败抛出 OSError。
-        """
+        """按有序文件块生成文档。目标冲突、取消或写入失败时中止，不替换原文件。"""
         target = OutputTarget.inspect(output_path)
         target.check_type()
         if target.original is not None and not any(block.code.strip() for block in file_blocks):
@@ -63,6 +62,7 @@ class DocxExporter:
         for index, block in enumerate(file_blocks):
             if progress is not None:
                 progress(index, total)
+            checkpoint()
             self._append_file_block(document, block)
         save_atomically(document, target, self._logger)
 
@@ -82,6 +82,7 @@ class DocxExporter:
         title_run = heading.add_run(block.relative_path)
         title_run.font.size = Pt(TITLE_FONT_SIZE_PT)
         for line in block.code.split("\n"):
+            checkpoint()
             self._append_code_line(document, line)
 
     def _append_code_line(self, document: Document, line: str) -> None:
