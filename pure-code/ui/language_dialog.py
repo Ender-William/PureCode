@@ -9,7 +9,7 @@ PureCode 语言设置对话框
 from enum import Enum, auto
 from typing import Callable
 
-from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -79,6 +79,8 @@ class _EditorMode(Enum):
 
 class LanguageDialog(Dialog):
     """语言设置对话框：管理内置与用户自定义语言的注释规则"""
+
+    rules_changed = Signal()
 
     def __init__(
         self,
@@ -353,6 +355,7 @@ class LanguageDialog(Dialog):
             if errors:
                 Message.warning(self, self._validation_message(errors))
                 return False
+            self.rules_changed.emit()
             self._reload_list(select_name=rule[FIELD_NAME].strip())
         except RuleConflict as conflict:
             self._show_conflict(conflict)
@@ -388,7 +391,8 @@ class LanguageDialog(Dialog):
         if not confirmed:
             return
         try:
-            self._store.delete_language(name)
+            if self._store.delete_language(name):
+                self.rules_changed.emit()
             self._reload_list()
         except RuleStorageError:
             Message.error(self, self._tr("language", "storage_error"))
@@ -401,6 +405,8 @@ class LanguageDialog(Dialog):
         """恢复内置默认并重载表单"""
         try:
             restored = self._store.restore_builtin(name)
+            if restored:
+                self.rules_changed.emit()
             self._reload_list(select_name=name)
         except RuleStorageError:
             Message.error(self, self._tr("language", "storage_error"))
