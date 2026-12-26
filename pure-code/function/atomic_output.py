@@ -12,7 +12,7 @@ from docx.document import Document
 
 from utils.i_logger import ILogger
 
-from .output_guard import OutputTarget
+from .output_guard import INVALID_PACKAGE, OutputTarget
 
 MODULE_NAME = "pure-code.atomic_output"
 TEMP_PREFIX = ".pure-code-"
@@ -78,9 +78,9 @@ def _verify_package(stream: BinaryIO) -> None:
     try:
         with ZipFile(stream) as archive:
             if not DOCX_REQUIRED_PARTS.issubset(archive.namelist()) or archive.testzip() is not None:
-                raise OSError("生成的 Word 文档不完整")
+                raise OSError(INVALID_PACKAGE)
     except BadZipFile as exc:
-        raise OSError("生成的 Word 文档无法读取") from exc
+        raise OSError(INVALID_PACKAGE) from exc
 
 
 def _discard(path: Path, error: BaseException, logger: ILogger | None) -> None:

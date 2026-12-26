@@ -26,6 +26,12 @@ PLUGIN_TYPE_ID = "pure-code"
 class RuleStorageError(RuntimeError):
     """已注入的私有存储读写失败，调用方应提示重试并保留当前编辑内容。"""
 
+    REGISTRATION = "语言规则存储注册失败"
+    READ = "用户语言规则读取失败"
+    INVALID = "用户语言规则格式错误"
+    WRITE = "用户语言规则保存失败"
+    MESSAGES = frozenset({REGISTRATION, READ, INVALID, WRITE})
+
 
 class RuleStore:
     """
@@ -174,7 +180,7 @@ class RuleStore:
         if not self._registered:
             self._registered = self._ensure_registered()
         if not self._registered:
-            raise RuleStorageError("语言规则存储注册失败")
+            raise RuleStorageError(RuleStorageError.REGISTRATION)
         try:
             raw = self._data_provider.get_plugin_data(
                 self._plugin_id, USER_OVERRIDES_KEY, DataNamespace.PRIVATE, default=[]
@@ -182,10 +188,10 @@ class RuleStore:
         except DataProviderError as exc:
             self._registered = False
             self._log_error(f"用户语言规则读取失败: {exc}")
-            raise RuleStorageError("用户语言规则读取失败") from exc
+            raise RuleStorageError(RuleStorageError.READ) from exc
         if not isinstance(raw, list):
             self._log_error("用户语言规则格式错误，预期为列表")
-            raise RuleStorageError("用户语言规则格式错误")
+            raise RuleStorageError(RuleStorageError.INVALID)
         return self._normalize_rule_list(raw, "用户")
 
     def _normalize_rule_list(self, raw_rules: list, source: str) -> list[dict]:
@@ -216,7 +222,7 @@ class RuleStore:
             )
         except DataProviderError as exc:
             self._log_error(f"用户语言规则保存失败: {exc}")
-            raise RuleStorageError("用户语言规则保存失败") from exc
+            raise RuleStorageError(RuleStorageError.WRITE) from exc
 
     def _log_warning(self, message: str) -> None:
         """记录 WARNING 日志（logger 缺失时静默降级）"""

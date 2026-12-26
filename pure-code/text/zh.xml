@@ -42,6 +42,7 @@
     <text key="unsafe_target">该位置已有文件、文件夹或链接。只能替换普通 .docx 文件，请另选新的 .docx 路径。</text>
     <text key="target_changed">导出期间目标文件发生了变化，已停止写入。请核对目标后重试，或另存为新文件。</text>
     <text key="empty_overwrite">没有可导出的正文，已保留原文档。请检查文件选择、语言规则和读取日志。</text>
+    <text key="invalid_package">生成的 Word 文档未通过完整性检查，已停止保存。请重试，若仍失败请查看日志。</text>
     <text key="fail_msg">导出失败：{error}。请关闭正在使用目标文档的程序，检查保存路径和磁盘空间后重试。详情请查看日志。</text>
   </group>
   <group name="task">

@@ -29,7 +29,7 @@ from core.i18n import get_language_manager
 from core.interfaces import PluginServices, TaskStatus
 from utils.thread_utils import run_in_ui_thread
 
-from ..function.output_guard import OutputConflictError
+from ..function.output_guard import INVALID_PACKAGE, OutputConflictError
 from ..function.rule_store import RuleStorageError
 from ..service import PureCodeService
 from .file_tree_panel import FileTreePanel
@@ -335,24 +335,26 @@ class PureCodeMainWidget(QWidget):
 
     def _report_export_failure(self, error) -> None:
         """导出失败：日志 + 弹窗双通道告知"""
-        reason = self._output_conflict_message(str(error))
+        reason = self._export_recovery_message(str(error))
         self._settings_panel.append_log(self._tr("task", "export_failed", error=reason or error))
         if self._logger is not None:
             self._logger.error(MODULE_NAME, f"导出任务失败: {error}")
         self._show_info(self._tr("export", "fail_title"),
                         reason or self._tr("export", "fail_msg", error=error))
 
-    def _output_conflict_message(self, error: str) -> str | None:
+    def _export_recovery_message(self, error: str) -> str | None:
         """框架后台任务只传回异常文本，按服务的错误常量给出本地化操作建议。"""
-        if error == OutputConflictError.SOURCE:
-            return self._tr("export", "input_conflict")
-        if error == OutputConflictError.TARGET:
-            return self._tr("export", "unsafe_target")
-        if error == OutputConflictError.CHANGED:
-            return self._tr("export", "target_changed")
-        if error == OutputConflictError.EMPTY:
-            return self._tr("export", "empty_overwrite")
-        return None
+        if error in RuleStorageError.MESSAGES:
+            return self._tr("language", "storage_error")
+        keys = {
+            OutputConflictError.SOURCE: "input_conflict",
+            OutputConflictError.TARGET: "unsafe_target",
+            OutputConflictError.CHANGED: "target_changed",
+            OutputConflictError.EMPTY: "empty_overwrite",
+            INVALID_PACKAGE: "invalid_package",
+        }
+        key = keys.get(error)
+        return self._tr("export", key) if key else None
 
     def _ordered_checked_files(self) -> list[str]:
         """勾选文件按自定义顺序（若有）排列，未列入的按默认顺序追加"""
