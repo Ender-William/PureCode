@@ -92,7 +92,7 @@ class Preflight:
             if result.uncertain:
                 issues.append(Issue.UNCERTAIN)
         included = _decide(issues, choice.action, self._options.keep_unmatched, code)
-        return Entry(relative, language, source, code, tuple(issues), included, choice)
+        return Entry(relative, language, source, code, tuple(issues), included, choice, rule)
 
     def _log_issues(self, entry: Entry) -> None:
         """日志仅包含相对路径和原因码。"""

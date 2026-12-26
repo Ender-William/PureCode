@@ -1,10 +1,13 @@
 """管理当前项目的交互决定和一次检查的可见性。"""
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QSignalBlocker, Signal
+from PySide6.QtWidgets import QDialog
 
 from InstructionX_UIKit.components import Message
 
-from ..function.manifest import Choice, Manifest, ReviewOptions
+from ..function.comparison import Comparison
+from ..function.manifest import Choice, Entry, Manifest, ReviewOptions
+from .compare_dialog import CompareDialog
 from .settings_panel import SettingsPanel
 
 
@@ -23,6 +26,8 @@ class ReviewSession(QObject):
         self._panel.recheck.clicked.connect(self.requested)
         self._panel.review.decisions.changed.connect(self._change)
         self._panel.options_changed.connect(self.invalidate)
+        self._panel.review.decisions.preview.connect(self.compare)
+        self._panel.review.files.activated.connect(self.compare)
 
     def options(self) -> ReviewOptions:
         """复制当前文件决定，工作线程不再访问视图。"""
@@ -37,6 +42,22 @@ class ReviewSession(QObject):
             self.choices[path] = choice
         self.report = None
         self.requested.emit()
+
+    def compare(self, entry: Entry) -> None:
+        """核对本次快照，用户确认后合并两个设置并只发起一次重新检查。"""
+        if not entry or entry.source.issue:
+            Message.warning(self._panel, self._tr("review", "source_issue"))
+            return
+        model = Comparison(entry, self._panel.is_remove_blank_lines())
+        dialog = CompareDialog(self._tr, model, self._panel)
+        try:
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                choice, remove_blank = dialog.options()
+                with QSignalBlocker(self._panel):
+                    self._panel._blank_switch.setChecked(remove_blank)
+                self._change(entry.path, choice)
+        finally:
+            dialog.deleteLater()
 
     def reset(self) -> None:
         """切换项目时释放正文和人工例外。"""

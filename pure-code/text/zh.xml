@@ -122,6 +122,11 @@
     <text key="rename">重命名并保存</text>
     <text key="copy_hint">已复制规则内容，请填写新名称和扩展名。</text>
     <text key="effective">{ext} 的生效规则为 {name}</text>
+    <text key="trial">试跑规则</text>
+    <text key="sample">输入一段样例</text>
+    <text key="result">试跑结果</text>
+    <text key="sample_limit">样例最多 {count} 个字符。</text>
+    <text key="demo">使用当前表单中的记号，不保存规则或样例。</text>
   </group>
   <group name="workspace">
     <text key="subtitle">源码文档工作区</text>
@@ -190,5 +195,24 @@
     <text key="original">保留原文</text>
     <text key="uncertain">语法待复核，保留原文</text>
     <text key="dependency">可能是外部依赖</text>
+  </group>
+  <group name="compare">
+    <text key="preview">对照预览</text>
+    <text key="title">源码对照</text>
+    <text key="original">原文</text>
+    <text key="cleaned">处理结果</text>
+    <text key="keep">此文件保留原文</text>
+    <text key="blanks">全部文件移除空行</text>
+    <text key="apply">应用并复查</text>
+    <text key="close">关闭</text>
+    <text key="prev">↑ 上一处</text>
+    <text key="next">下一处 ↓</text>
+    <text key="side">并排</text>
+    <text key="inline">内联</text>
+    <text key="auto">自动</text>
+    <text key="large">大文件按字符分段阅读，两栏可独立翻页。处理方式请在清单中调整。</text>
+    <text key="info">{before} 行 → {after} 行</text>
+    <text key="risk">该文件当前已跳过。可核对原文，或明确选择保留原文。</text>
+    <text key="uncertain">无法确认语法，已保留原文供核对。</text>
   </group>
 </texts>

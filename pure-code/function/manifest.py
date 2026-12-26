@@ -52,6 +52,7 @@ class Entry:
     issues: tuple[Issue, ...]
     included: bool
     choice: Choice
+    rule: dict | None = field(default=None, repr=False)
 
     def describe(self) -> dict:
         """生成 JSON 可序列化的文件元数据，行数指候选正文。"""
