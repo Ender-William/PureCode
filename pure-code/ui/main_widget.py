@@ -1,13 +1,13 @@
 """
 PureCode 主界面
 
-工具栏（选择目录/调整顺序/语言设置/开始导出）+ 左右分栏
-（左：文件树；右：设置与日志）。仅做视图组装与事件分发：
+起始页、项目导航与左右分栏，按扫描、检查、导出状态切换可用操作。
 业务逻辑委托 PureCodeService，耗时任务经框架后台任务系统执行，
 工作线程回调一律经 run_in_ui_thread 封送回 UI 线程。
 """
 
 from enum import Enum, auto
+from functools import partial
 from pathlib import Path
 from typing import Callable
 
@@ -17,36 +17,41 @@ from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QSplitter,
-    QToolBar,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 from shiboken6 import isValid as _is_cpp_alive
 
+from InstructionX_UIKit import T, ThemeManager
 from InstructionX_UIKit.components import Dialog, Message
 
 from core.i18n import get_language_manager
 from core.interfaces import PluginServices, TaskStatus
 from utils.thread_utils import run_in_ui_thread
 
+from ..function.export_pipeline import NO_CONTENT, REVIEW_CHANGED
 from ..function.output_guard import INVALID_PACKAGE, OutputConflictError
 from ..function.rule_store import RuleStorageError
 from ..service import PureCodeService
 from .file_tree_panel import FileTreePanel
 from .file_type_dialog import FileTypeDialog
 from .language_dialog import LanguageDialog
+from .overview import ProjectHeader, Welcome
+from .review_session import ReviewSession
 from .settings_panel import SettingsPanel
 from .sort_dialog import SortDialog
 
 # ===== 布局常量 =====
-TREE_PANEL_INITIAL_WIDTH = 320
-TREE_PANEL_MIN_WIDTH = 240
+TREE_PANEL_INITIAL_WIDTH = 265
+TREE_PANEL_MIN_WIDTH = 208
 RIGHT_PANEL_MIN_WIDTH = 360
 
 # ===== 任务与文件名常量 =====
 MODULE_NAME = "pure-code.main_widget"
 EXPORT_NAME_TEMPLATE = "{name}_code.docx"
 TASK_NAME_SCAN = "pure-code-scan"
+TASK_NAME_REVIEW = "pure-code-review"
 TASK_NAME_EXPORT = "pure-code-export"
 
 
@@ -56,6 +61,7 @@ class _UiState(Enum):
     IDLE = auto()       # 未选目录（或粗选取消）
     SCANNING = auto()   # 目录扫描中
     READY = auto()      # 文件树已就绪
+    CHECKING = auto()   # 生成清单中
     EXPORTING = auto()  # 导出任务执行中
 
 
@@ -63,9 +69,7 @@ class _UiState(Enum):
 _ACTION_STATES = {
     "select_dir": {_UiState.IDLE, _UiState.READY},
     "sort_files": {_UiState.READY},
-    "language_settings": {
-        _UiState.IDLE, _UiState.SCANNING, _UiState.READY, _UiState.EXPORTING,
-    },
+    "language_settings": {_UiState.IDLE, _UiState.READY},
     "start_export": {_UiState.READY},
 }
 
@@ -88,46 +92,52 @@ class PureCodeMainWidget(QWidget):
 
     def _init_view(self) -> None:
         """初始化项目状态及视图，连接动作并应用当前插件语言。"""
+        self.setObjectName("PureCodeWorkspace")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self._state = _UiState.IDLE
         self._project_root: "str | None" = None
         self._custom_order: "list[str] | None" = None
+        self._scan = None
+        self._extensions = set()
         self._write_phase_logged = False
         self._actions: dict[str, QAction] = {}
         self._tree_panel = FileTreePanel(self._tr, self)
         self._settings_panel = SettingsPanel(self._tr, self)
+        self._review = ReviewSession(self._settings_panel, self._tr, self)
         self._build_ui()
         self._connect_signals()
+        self._theme()
         self._retranslate_ui()
         self._apply_state()
 
     # ===== 视图组装 =====
 
     def _build_ui(self) -> None:
-        """组装工具栏与左右分栏"""
+        """项目导航常驻，首次使用和文件工作区共享同一组命令。"""
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        layout.addWidget(self._build_toolbar())
-        layout.addWidget(self._build_splitter(), 1)
+        margin = T("layout.page.pad")
+        layout.setContentsMargins(margin, margin, margin, margin)
+        layout.setSpacing(T("layout.gutter"))
+        self._build_actions()
+        self._header = ProjectHeader(self._tr, self._actions, self)
+        layout.addWidget(self._header)
+        self._welcome = Welcome(self._tr, self._actions["select_dir"], self)
+        self._pages = QStackedWidget(self)
+        self._pages.addWidget(self._welcome)
+        self._pages.addWidget(self._build_splitter())
+        layout.addWidget(self._pages, 1)
 
-    def _build_toolbar(self) -> QToolBar:
-        """构建工具栏动作（文本由 _retranslate_ui 统一设置）"""
-        toolbar = QToolBar(self)
-        toolbar.setMovable(False)
+    def _build_actions(self) -> None:
+        """让起始页与项目页共同跟随状态机。"""
         slots = {
-            "select_dir": self._on_select_dir,
-            "sort_files": self._on_sort_files,
-            "language_settings": self._on_language_settings,
-            "start_export": self._on_start_export,
+            "select_dir": self._on_select_dir, "sort_files": self._on_sort_files,
+            "language_settings": self._on_language_settings, "start_export": self._on_start_export,
         }
         for key, slot in slots.items():
-            if key == "start_export":
-                toolbar.addSeparator()
-            action = QAction("", toolbar)
+            action = QAction("", self)
             action.triggered.connect(slot)
-            toolbar.addAction(action)
             self._actions[key] = action
-        return toolbar
+        self._tree_panel.order.bind(self._actions["sort_files"])
 
     def _build_splitter(self) -> QSplitter:
         """左右分栏：左文件树（初始固定宽度、向左吸附），右设置与日志"""
@@ -139,12 +149,25 @@ class PureCodeMainWidget(QWidget):
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
         splitter.setSizes([TREE_PANEL_INITIAL_WIDTH, RIGHT_PANEL_MIN_WIDTH])
-        splitter.setCollapsible(0, False)
+        splitter.setObjectName("PureCodeSplit")
+        splitter.setChildrenCollapsible(False)
+        splitter.setHandleWidth(T("layout.gutter"))
         return splitter
+
+    def _theme(self) -> None:
+        """仅设置插件画布和拖动分隔线，不覆盖 UIKit 控件主题。"""
+        self.setStyleSheet(
+            f"QWidget#PureCodeWorkspace {{background:{T('color.bg.canvas')};}}"
+            "QSplitter#PureCodeSplit::handle {background:transparent;}"
+            f"QSplitter#PureCodeSplit::handle:hover {{background:{T('color.border')};}}")
 
     def _connect_signals(self) -> None:
         """连接树勾选统计与框架语言切换信号"""
-        self._tree_panel.checked_changed.connect(self._apply_state)
+        ThemeManager.instance().theme_changed.connect(self._theme)
+        self._tree_panel.checked_changed.connect(self._selection_changed)
+        self._tree_panel.filter.clicked.connect(self._refilter_project)
+        self._review.requested.connect(self._start_review)
+        self._settings_panel.review.decisions.locate.connect(self._tree_panel.locate)
         language_manager = get_language_manager()
         language_manager.language_changed.connect(self._retranslate_ui)
         language_manager.plugin_language_changed.connect(
@@ -170,9 +193,13 @@ class PureCodeMainWidget(QWidget):
             return
         default_files = self._tree_panel.checked_files()
         dialog = SortDialog(self._tr, current_files, default_files, self)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            return
-        self._custom_order = dialog.ordered_files()
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            self._custom_order = dialog.ordered_files()
+            self._review.invalidate()
+        finally:
+            dialog.deleteLater()
         self._settings_panel.append_log(
             self._tr("task", "order_applied", count=len(self._custom_order)))
 
@@ -187,7 +214,11 @@ class PureCodeMainWidget(QWidget):
         except RuleStorageError:
             Message.error(self, self._tr("language", "storage_error"))
             return
-        dialog.exec()
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
+            self._review.invalidate()
 
     def _on_start_export(self) -> None:
         """开始导出"""
@@ -223,11 +254,23 @@ class PureCodeMainWidget(QWidget):
             self._restore_project_state()
             self._show_info(self._tr("file_type", "title"), self._tr("file_type", "empty"))
             return
-        dialog = FileTypeDialog(self._tr, scan.extension_counts, self)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            self._restore_project_state()
-            return
-        self._load_project(scan, dialog.selected_extensions())
+        self._choose_types(scan, scan.recognized or set(scan.extension_counts))
+
+    def _refilter_project(self) -> None:
+        if self._scan is not None:
+            self._choose_types(self._scan, self._extensions)
+
+    def _choose_types(self, scan, selected: set[str]) -> None:
+        """先确认有效类型，取消或清空时不替换原项目。"""
+        dialog = FileTypeDialog(self._tr, scan.extension_counts, self,
+                                recognized=scan.recognized, selected=selected)
+        try:
+            if dialog.exec() == QDialog.DialogCode.Accepted and dialog.selected_extensions():
+                self._load_project(scan, dialog.selected_extensions())
+            else:
+                self._restore_project_state()
+        finally:
+            dialog.deleteLater()
 
     def _restore_project_state(self) -> None:
         """新目录尚未确认时，保留原项目的文件树、勾选和排序。"""
@@ -236,8 +279,12 @@ class PureCodeMainWidget(QWidget):
     def _load_project(self, scan, selected_extensions: set[str]) -> None:
         """按粗选类型过滤并加载文件树，进入就绪态"""
         files = self._service.filter_files(scan.files, selected_extensions)
+        if self._project_root != scan.root:
+            self._custom_order = None
+            self._review.reset()
         self._project_root = scan.root
-        self._custom_order = None
+        self._scan = scan
+        self._extensions = selected_extensions
         self._settings_panel.reset_progress()
         self._tree_panel.load_files(files)
         self._set_state(_UiState.READY)
@@ -252,12 +299,51 @@ class PureCodeMainWidget(QWidget):
         self._show_info(self._tr("task", "scan_failed_title"),
                         self._tr("task", "scan_failed", error=error))
 
-    # ===== 导出流程 =====
+    # ===== 检查与导出 =====
 
-    def _start_export_flow(self, files: list[str]) -> None:
-        """导出入口校验：勾选为空提示，否则选择保存路径后开始"""
+    def _selection_changed(self) -> None:
+        self._review.invalidate()
+        self._apply_state()
+
+    def _start_review(self, exporting: bool = False) -> None:
+        """提交检查，冻结当前选择和处理选项。"""
+        files = self._ordered_checked_files()
         if not files:
             Message.warning(self, self._tr("export", "no_selection"))
+            return
+        self._set_state(_UiState.CHECKING)
+        self._settings_panel.begin_progress()
+        self._settings_panel.append_log(self._tr("workspace", "working"))
+        self._submit_task(TASK_NAME_REVIEW, self._service.review_files,
+                          partial(self._review_finished, exporting),
+                          (self._project_root, files, self._review.options(), self._on_export_progress))
+
+    def _review_finished(self, exporting, _task_id, status, result, error) -> None:
+        """工作线程只转发结果。"""
+        run_in_ui_thread(self._show_review, exporting, status, result, error)
+
+    def _show_review(self, exporting, status, result, error) -> None:
+        """展示清单，有风险时等待用户明确确认。"""
+        if not _is_cpp_alive(self):
+            return
+        self._set_state(_UiState.READY)
+        if status != TaskStatus.COMPLETED or result is None:
+            self._review.invalidate()
+            self._report_export_failure(error)
+            return
+        if self._review.show(result, exporting):
+            self._start_export_flow(self._ordered_checked_files())
+
+    def _start_export_flow(self, files: list[str]) -> None:
+        """先检查再询问输出文件名；没有有效正文时不弹出保存窗口。"""
+        if not files:
+            Message.warning(self, self._tr("export", "no_selection"))
+            return
+        if self._review.report is None:
+            self._start_review(exporting=True)
+            return
+        if not self._review.report.summary()["included"]:
+            Message.warning(self, self._tr("review", "none"))
             return
         output_path = self._ask_output_path()
         if output_path:
@@ -279,7 +365,9 @@ class PureCodeMainWidget(QWidget):
         self._settings_panel.begin_progress()
         self._settings_panel.append_log(self._tr("task", "exporting"))
         self._submit_task(
-            TASK_NAME_EXPORT, self._service.run_export, self._on_export_finished,
+            TASK_NAME_EXPORT, partial(self._service.run_export, options=self._review.options(),
+                                      revision=self._review.report.revision if self._review.report else ""),
+            self._on_export_finished,
             args=(self._project_root, files, output_path,
                   self._settings_panel.is_keep_unmatched(),
                   self._on_export_progress,
@@ -316,6 +404,8 @@ class PureCodeMainWidget(QWidget):
         if success:
             self._report_export_success(result)
             return
+        if str(error) == REVIEW_CHANGED:
+            self._review.invalidate()
         self._report_export_failure(error)
 
     def _report_export_success(self, result: dict) -> None:
@@ -352,6 +442,7 @@ class PureCodeMainWidget(QWidget):
             OutputConflictError.CHANGED: "target_changed",
             OutputConflictError.EMPTY: "empty_overwrite",
             INVALID_PACKAGE: "invalid_package",
+            REVIEW_CHANGED: "stale", NO_CONTENT: "no_content",
         }
         key = keys.get(error)
         return self._tr("export", key) if key else None
@@ -389,6 +480,8 @@ class PureCodeMainWidget(QWidget):
         """恢复被拒绝任务的界面状态，记录任务名与异常，并提供重试建议。"""
         if name == TASK_NAME_EXPORT:
             self._settings_panel.finish_progress(False)
+        if name == TASK_NAME_REVIEW:
+            self._review.invalidate()
         self._restore_project_state()
         if self._logger is not None:
             reason = str(error) if error is not None else "后台任务系统未受理"
@@ -416,11 +509,17 @@ class PureCodeMainWidget(QWidget):
 
     def _apply_state(self) -> None:
         """按状态机转换表刷新工具栏动作可用性（导出另需勾选非空）"""
+        ready = self._state == _UiState.READY
+        selected = bool(self._tree_panel.checked_files())
+        self._pages.setCurrentIndex(int(bool(self._project_root)))
+        self._header.set_project(self._project_root)
+        self._tree_panel.setEnabled(ready)
+        self._review.set_enabled(ready, selected)
         for key, action in self._actions.items():
-            enabled = self._state in _ACTION_STATES[key]
-            if key == "start_export":
-                enabled = enabled and bool(self._tree_panel.checked_files())
-            action.setEnabled(enabled)
+            available = self._state in _ACTION_STATES[key]
+            if key in {"start_export", "sort_files"}:
+                available = available and selected
+            action.setEnabled(available)
 
     # ===== 国际化与提示 =====
 
@@ -432,6 +531,8 @@ class PureCodeMainWidget(QWidget):
         """语言切换：重取工具栏与各面板文案"""
         for key, action in self._actions.items():
             action.setText(self._tr("toolbar", key))
+        self._welcome.retranslate()
+        self._header.set_project(self._project_root)
         self._tree_panel.retranslate()
         self._settings_panel.retranslate()
 

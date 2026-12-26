@@ -132,7 +132,7 @@
     <text key="path">相对路径</text>
     <text key="language">语言</text>
     <text key="encoding">编码</text>
-    <text key="count">原文 → 结果</text>
+    <text key="count">行数变化</text>
     <text key="state">状态</text>
     <text key="all">全部</text>
     <text key="issues">仅看提示</text>
@@ -150,6 +150,7 @@
     <text key="filter">按路径查找</text>
     <text key="selected">文件处理</text>
     <text key="source_issue">该文件无法纳入，请检查编码或选择其他文件。</text>
+    <text key="complete">检查完成 · 纳入 {count} 个，跳过 {skipped} 个</text>
   </group>
   <group name="issue">
     <text key="outside">项目范围外或链接</text>

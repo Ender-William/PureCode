@@ -33,12 +33,7 @@ class FileTypeDialog(Dialog):
         extension_counts: dict[str, int],
         parent=None, *, recognized: set[str] | None = None, selected: set[str] | None = None,
     ) -> None:
-        """
-        Args:
-            tr: 取词函数 (group, key, **params) -> str
-            extension_counts: 扩展名 → 文件数（"" 表示无扩展名）
-            parent: 父控件
-        """
+        """按扩展名计数构建粗选，支持源码预设和恢复上次选择。"""
         super().__init__(parent, title=tr("file_type", "title"),
                          ok_text=tr("dialog", "ok"), cancel_text=tr("dialog", "cancel"))
         self._tr = tr

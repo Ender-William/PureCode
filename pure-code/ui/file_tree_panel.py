@@ -9,21 +9,22 @@ from typing import Callable
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QHBoxLayout,
     QLabel,
     QTreeWidgetItem,
     QTreeWidgetItemIterator,
-    QVBoxLayout,
-    QWidget,
 )
 
 from InstructionX_UIKit import set_property
-from InstructionX_UIKit.components import Tree
+from InstructionX_UIKit.components import Card, Tree
+
+from .controls import Tool
 
 # ===== 常量 =====
 PATH_SEPARATOR = "/"
 
 
-class FileTreePanel(QWidget):
+class FileTreePanel(Card):
     """左侧文件树面板：层级展示、复选框勾选、选中统计"""
 
     checked_changed = Signal()
@@ -34,8 +35,11 @@ class FileTreePanel(QWidget):
             tr: 取词函数 (group, key, **params) -> str
             parent: 父控件
         """
-        super().__init__(parent)
+        super().__init__(parent=parent)
         self._tr = tr
+        self._paths = {}
+        self.filter = Tool("filter", self, "text")
+        self.order = Tool("sort", self, "text")
         self._tree = Tree(checkable=True, parent=self)
         self._stats = QLabel(self)
         set_property(self._stats, "role", "secondary")
@@ -52,6 +56,7 @@ class FileTreePanel(QWidget):
         """
         self._tree.blockSignals(True)
         self._tree.clear()
+        self._paths.clear()
         nodes: dict[tuple, QTreeWidgetItem] = {}
         for relative in files:
             self._add_path(relative, nodes)
@@ -76,14 +81,27 @@ class FileTreePanel(QWidget):
 
     def retranslate(self) -> None:
         """语言切换：重取统计文案"""
+        self.set_title(self._tr("workspace", "files"))
+        self.filter.setToolTip(self._tr("workspace", "types"))
+        self.filter.setAccessibleName(self.filter.toolTip())
         self._update_stats()
+
+    def locate(self, relative: str) -> None:
+        """选中并滚动到指定相对路径，保持文件勾选状态。"""
+        item = self._paths.get(relative)
+        if item is not None:
+            self._tree.setCurrentItem(item)
+            self._tree.scrollToItem(item)
+            self._tree.setFocus()
 
     def _build_ui(self) -> None:
         """组装树与统计标签"""
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self._tree, 1)
-        layout.addWidget(self._stats)
+        self.set_extra(self.filter)
+        self.body_layout().addWidget(self._tree, 1)
+        row = QHBoxLayout()
+        row.addWidget(self._stats, 1)
+        row.addWidget(self.order)
+        self.body_layout().addLayout(row)
 
     def _add_path(self, relative: str, nodes: dict[tuple, QTreeWidgetItem]) -> None:
         """按路径分段逐级创建目录/文件节点（已存在则复用）"""
@@ -95,6 +113,7 @@ class FileTreePanel(QWidget):
                 item = self._tree.add_item(name, parent=parent)
                 if depth == len(parts) - 1:
                     item.setData(0, Qt.ItemDataRole.UserRole, relative)
+                    self._paths[relative] = item
                 nodes[key] = item
             parent = nodes[key]
 

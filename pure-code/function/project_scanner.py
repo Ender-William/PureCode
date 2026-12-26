@@ -41,6 +41,7 @@ class ScanResult:
     root: str
     files: list[str] = field(default_factory=list)
     extension_counts: dict[str, int] = field(default_factory=dict)
+    recognized: set[str] = field(default_factory=set)
 
 
 class ProjectScanner:
