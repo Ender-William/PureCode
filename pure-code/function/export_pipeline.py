@@ -14,19 +14,15 @@ from utils.i_logger import ILogger
 from .comment_stripper import CommentStripper
 from .document_exporter import DocxExporter, FileBlock
 from .output_guard import OutputConflictError, OutputTarget
+from .manifest import Manifest, ReviewOptions
+from .preflight import Preflight
 from .rule_store import RuleStore
+from .source_reader import Source, read_source
 
-# ===== 常量 =====
 MODULE_NAME = "pure-code.export_pipeline"
-# 文件解码回退链：Windows 中文项目常见 GBK 系编码，utf-8 失败后回退 gb18030
-ENCODING_FALLBACK_CHAIN = ("utf-8", "gb18030")
-# 进度回调签名: (当前文件相对路径, 已完成数, 总数)
 ProgressCallback = Callable[[str, int, int], None]
-
-
-def _drop_blank_lines(code: str) -> str:
-    """移除文本中的全部空行（仅含空白字符的行视为空行）"""
-    return "\n".join(line for line in code.split("\n") if line.strip())
+REVIEW_CHANGED = "文件或语言规则已变化，请重新检查后再导出。"
+NO_CONTENT = "没有可导出的正文，请检查筛选、文件编码及处理方式。"
 
 
 class ExportPipeline:
@@ -56,26 +52,39 @@ class ExportPipeline:
         self._exporter = exporter or DocxExporter(logger=logger)
         self._logger = logger
 
+    def inspect(self, root: str | Path, files: list[str], options: ReviewOptions,
+                progress: ProgressCallback | None = None) -> Manifest:
+        """返回有序检查结果，读取规则失败抛出 RuleStorageError。"""
+        rules = self._rule_store.snapshot()
+        builder = Preflight(rules, self._stripper, options, self._read_file, self._logger)
+        report = builder.inspect(Path(root), files,
+                                 lambda *args: self._report_progress(progress, *args))
+        self._report_progress(progress, "", len(files), len(files))
+        return report
+
     def run(
         self, root: str | Path, ordered_files: list[str], output_path: str | Path,
         keep_unmatched: bool = True, progress: ProgressCallback | None = None,
-        remove_blank_lines: bool = False,
+        remove_blank_lines: bool = False, *, options: ReviewOptions | None = None,
+        revision: str = "", require_content: bool = False,
     ) -> dict:
-        """按项目根目录下的相对路径顺序导出，返回路径、文件数、跳过和无规则清单。
-
-        keep_unmatched 控制是否保留无规则文件，remove_blank_lines 控制是否删除空行。
-        路径冲突、规则读取或文件系统失败分别抛出 OutputConflictError、RuleStorageError 或 OSError。
-        """
+        """检查后写入有序清单，路径冲突、检查失效或强制正文为空时中止。"""
         project = Path(root)
         target = self._prepare_output(project, ordered_files, output_path)
-        blocks, skipped, unmatched = self._collect_blocks(
-            project, ordered_files, keep_unmatched, progress)
-        if remove_blank_lines:
-            blocks = [FileBlock(item.relative_path, _drop_blank_lines(item.code)) for item in blocks]
-        self._report_progress(progress, "", len(ordered_files), len(ordered_files))
+        choices = options or ReviewOptions(keep_unmatched, remove_blank_lines)
+        report = self.inspect(project, ordered_files, choices, progress)
+        if revision and revision != report.revision:
+            raise ValueError(REVIEW_CHANGED)
+        blocks = report.blocks()
+        if require_content and not blocks and target.original is None:
+            raise ValueError(NO_CONTENT)
         self._write_document(target, project.name, blocks, progress)
-        return {"output_path": str(output_path), "file_count": len(blocks),
-                "skipped": skipped, "unmatched": unmatched}
+        return report.result(str(output_path))
+
+    @staticmethod
+    def _read_file(root: Path, relative: str, encoding: str, budget: int) -> Source:
+        """为检查器注入只读文件入口。"""
+        return read_source(root, relative, encoding, budget)
 
     def _prepare_output(
         self, root: Path, files: list[str], output_path: str | Path,
@@ -104,65 +113,6 @@ class ExportPipeline:
                 self._logger.error(MODULE_NAME, f"导出文档失败：{target.path}（{exc}）")
             raise
         self._report_progress(progress, "", len(blocks), len(blocks))
-
-    def _collect_blocks(
-        self, root_path: Path, ordered_files: list[str],
-        keep_unmatched: bool, progress: "ProgressCallback | None",
-    ) -> tuple[list[FileBlock], list[str], list[str]]:
-        """在第一次进度通知前固定规则，避免同一文档混用编辑前后的规则。"""
-        rules = self._rule_store.snapshot()
-        blocks: list[FileBlock] = []
-        skipped: list[str] = []
-        unmatched: list[str] = []
-        for index, relative in enumerate(ordered_files):
-            self._report_progress(progress, relative, index, len(ordered_files))
-            source = self._read_file(root_path, relative)
-            if source is None:
-                skipped.append(relative)
-                continue
-            rule = rules.rule_for_extension(Path(relative).suffix)
-            block = self._build_block(relative, source, rule, keep_unmatched, unmatched)
-            if block is not None:
-                blocks.append(block)
-        return blocks, skipped, unmatched
-
-    def _read_file(self, root_path: Path, relative: str) -> str | None:
-        """读取并解码相对路径对应的文件，失败返回 None 供调用方记录。"""
-        try:
-            raw = (root_path / relative).read_bytes()
-        except OSError as exc:
-            self._log_warning(f"文件读取失败已跳过: {relative}（{exc}）")
-            return None
-        return self._decode(raw, relative)
-
-    def _build_block(
-        self,
-        relative: str,
-        source: str,
-        rule: dict | None,
-        keep_unmatched: bool,
-        unmatched: list[str],
-    ) -> "FileBlock | None":
-        """按语言规则构建文件块；无规则文件按 keep_unmatched 决定去留"""
-        if rule is not None:
-            return FileBlock(relative, self._stripper.strip(source, rule))
-        unmatched.append(relative)
-        self._log_warning(
-            f"无匹配语言规则: {relative}（{'原样保留' if keep_unmatched else '已跳过'}）")
-        return FileBlock(relative, source) if keep_unmatched else None
-
-    def _decode(self, raw: bytes, relative: str) -> "str | None":
-        """按回退链解码文件字节并统一换行符为 \n，全部失败返回 None 并记 WARNING"""
-        for encoding in ENCODING_FALLBACK_CHAIN:
-            try:
-                # Windows 源文件多为 CRLF：解码后统一归一为 \n，
-                # 否则无规则文件原样保留路径残留的 \r 会被 python-docx
-                # 转换为 <w:br/>，导致 Word 中每行多出断行
-                return raw.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
-            except UnicodeDecodeError:
-                continue
-        self._log_warning(f"文件编码无法识别已跳过: {relative}")
-        return None
 
     def _write_progress_hook(
         self, progress: "ProgressCallback | None"

@@ -10,6 +10,7 @@ from pathlib import Path
 from utils.logging_tools import LoggerManager
 
 from .function.export_pipeline import ExportPipeline, ProgressCallback
+from .function.manifest import Manifest, ReviewOptions
 from .function.project_scanner import ProjectScanner, ScanResult
 from .function.rule_store import RuleStore
 
@@ -59,7 +60,7 @@ class PureCodeService:
         if extensions is not None:
             files = self._scanner.filter_by_extensions(files, set(extensions))
         return self._pipeline.run(
-            project_dir, files, output_path, remove_blank_lines=remove_blank_lines)
+            project_dir, files, output_path, remove_blank_lines=remove_blank_lines, require_content=True)
 
     def list_supported_languages(self) -> list[dict]:
         """
@@ -83,6 +84,11 @@ class PureCodeService:
         """按粗选扩展名过滤文件列表（保持顺序）"""
         return self._scanner.filter_by_extensions(files, extensions)
 
+    def review_files(self, root: str | Path, ordered_files: list[str], options: ReviewOptions,
+                     progress: ProgressCallback | None = None) -> Manifest:
+        """检查已选文件并返回仅用于本次会话的正文，规则读取失败时上抛。"""
+        return self._pipeline.inspect(root, ordered_files, options, progress)
+
     def run_export(
         self,
         root: "str | Path",
@@ -90,12 +96,13 @@ class PureCodeService:
         output_path: "str | Path",
         keep_unmatched: bool = True,
         progress: "ProgressCallback | None" = None,
-        remove_blank_lines: bool = False,
+        remove_blank_lines: bool = False, *, options: ReviewOptions | None = None,
+        revision: str = "",
     ) -> dict:
         """按指定文件顺序执行导出流水线（UI 后台任务入口）"""
         return self._pipeline.run(
             root, ordered_files, output_path, keep_unmatched, progress,
-            remove_blank_lines)
+            remove_blank_lines, options=options, revision=revision, require_content=True)
 
     def get_rule_store(self) -> RuleStore:
         """获取语言规则存储（语言设置界面读写规则的入口）"""
