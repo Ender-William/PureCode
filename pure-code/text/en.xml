@@ -6,29 +6,32 @@
     <text key="acknowledge">OK</text>
   </group>
   <group name="toolbar">
-    <text key="select_dir">Select Project Directory</text>
-    <text key="sort_files">Adjust File Order</text>
-    <text key="language_settings">Language Settings</text>
-    <text key="start_export">Export</text>
+    <text key="select_dir">Open project</text>
+    <text key="sort_files">Order</text>
+    <text key="language_settings">Rules</text>
+    <text key="start_export">Export Word</text>
   </group>
   <group name="file_type">
     <text key="title">Select File Types</text>
-    <text key="hint">The following file types were detected. Check the types to include in the export:</text>
+    <text key="hint">Choose file types to load. Refine your selection in the file tree.</text>
     <text key="select_all">Select All</text>
     <text key="clear_all">Clear</text>
     <text key="no_extension">(no extension)</text>
     <text key="item">{ext} ({count})</text>
     <text key="empty">No files were found in the selected project.</text>
+    <text key="recognized">Source files</text>
+    <text key="need_one">Select at least one file type</text>
+    <text key="summary">{types} types · {files} files</text>
   </group>
   <group name="tree">
-    <text key="stats">{checked} / {total} files checked</text>
-    <text key="empty_hint">Select a project directory from the toolbar</text>
+    <text key="stats">{checked} of {total} selected</text>
+    <text key="empty_hint">No files</text>
   </group>
   <group name="settings">
-    <text key="title">Settings</text>
-    <text key="keep_unmatched">Keep files without a matching language rule as-is (skip if off)</text>
-    <text key="remove_blank_lines">Remove blank lines (no blank lines are kept in the exported document)</text>
-    <text key="progress_title">Export Progress</text>
+    <text key="title">Processing</text>
+    <text key="keep_unmatched">Keep unknown files</text>
+    <text key="remove_blank_lines">Remove blank lines</text>
+    <text key="progress_title">Progress</text>
     <text key="log_title">Processing Log</text>
   </group>
   <group name="export">
@@ -44,6 +47,8 @@
     <text key="empty_overwrite">No code remains to export. The existing document was kept. Check the selection, language rules and processing log.</text>
     <text key="invalid_package">The generated Word document failed its integrity check and was not saved. Try again and check the log if the problem persists.</text>
     <text key="fail_msg">Export failed: {error}. Close any app using the document, check the destination and available disk space, then try again. See the log for details.</text>
+    <text key="stale">Files or rules have changed. Check again before exporting.</text>
+    <text key="no_content">No code to export. Check filters, encoding and file options.</text>
   </group>
   <group name="task">
     <text key="submit_rejected">The background service is busy or stopped. The task did not start. Please try again later.</text>
@@ -57,7 +62,7 @@
     <text key="progress_item">({done}/{total}) Processed: {file}</text>
     <text key="export_done">Export completed: {count} files -&gt; {path}</text>
     <text key="export_failed">Export failed: {error}</text>
-    <text key="skipped_item">Skipped (read or decode failed): {file}</text>
+    <text key="skipped_item">Skipped {file}</text>
     <text key="unmatched_item">No language rule: {file}</text>
     <text key="order_applied">Custom file order applied ({count} files)</text>
   </group>
@@ -95,5 +100,72 @@
     <text key="storage_error">Could not access language rules. Reopen Language Settings, check your rules and try again. See the logs for details.</text>
     <text key="memory_only">Storage is unavailable. Changes apply only in this view and will be lost when the plugin closes or reloads.</text>
     <text key="restored">Restored to built-in default</text>
+  </group>
+  <group name="workspace">
+    <text key="subtitle">Source document workspace</text>
+    <text key="intro">Turn source files into a Word document</text>
+    <text key="intro_hint">Open a local project, review the cleaned code and format your document.</text>
+    <text key="step_files">Select files</text>
+    <text key="step_files_hint">Filter, select and reorder</text>
+    <text key="step_review">Review code</text>
+    <text key="step_review_hint">Check lines, encoding and issues</text>
+    <text key="step_word">Format pages</text>
+    <text key="step_word_hint">Set the layout and export to Word</text>
+    <text key="private">Processed locally. Your source files stay unchanged.</text>
+    <text key="files">Project files</text>
+    <text key="types">Filter file types</text>
+    <text key="check">Check files</text>
+    <text key="recheck">Recheck</text>
+    <text key="working">Checking files…</text>
+    <text key="ready">Ready to check files</text>
+    <text key="ready_hint">See encoding, line counts and potential issues for each file.</text>
+    <text key="status">{count} files selected</text>
+    <text key="locate">Show in tree</text>
+    <text key="logs">Log</text>
+  </group>
+  <group name="review">
+    <text key="title">Export list</text>
+    <text key="included">Included</text>
+    <text key="skipped">Skipped</text>
+    <text key="flagged">Flagged</text>
+    <text key="lines">Code lines</text>
+    <text key="path">Path</text>
+    <text key="language">Language</text>
+    <text key="encoding">Encoding</text>
+    <text key="count">Before → After</text>
+    <text key="state">Status</text>
+    <text key="all">All</text>
+    <text key="issues">Flagged</text>
+    <text key="written">Include</text>
+    <text key="omitted">Skip</text>
+    <text key="auto">Automatic</text>
+    <text key="include">Include</text>
+    <text key="original">Keep original</text>
+    <text key="exclude">Exclude</text>
+    <text key="auto_encode">Auto detect</text>
+    <text key="no_issues">No flagged files</text>
+    <text key="none">No code to export. Adjust the selection or file options.</text>
+    <text key="confirm">Check the flagged rows, then click Export Word again to write included files only.</text>
+    <text key="clean">Ready</text>
+    <text key="filter">Filter paths</text>
+    <text key="selected">File action</text>
+    <text key="source_issue">Check the encoding or choose another file.</text>
+  </group>
+  <group name="issue">
+    <text key="outside">Outside project or link</text>
+    <text key="unreadable">Unreadable</text>
+    <text key="large">Over 8 MiB</text>
+    <text key="budget">Batch over 64 MiB</text>
+    <text key="document">Existing document</text>
+    <text key="binary">Possible binary</text>
+    <text key="decode">Cannot decode</text>
+    <text key="control">Invalid controls</text>
+    <text key="private">Potential secrets</text>
+    <text key="unknown">Unknown language</text>
+    <text key="empty">Empty result</text>
+    <text key="excluded">Excluded</text>
+    <text key="original">Original</text>
+    <text key="uncertain">Check syntax</text>
+    <text key="dependency">Possible dependency</text>
   </group>
 </texts>
