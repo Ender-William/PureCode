@@ -34,7 +34,8 @@ class PageDialog(Dialog):
 
     def _load(self, pdf: bytes) -> None:
         """QPdfDocument 延迟取页，必须让设备随文档存活。"""
-        self._doc = QPdfDocument(self)
+        self.view = QPdfView(self)
+        self._doc = QPdfDocument(self.view)
         self._buffer = QBuffer(self._doc)
         self._buffer.setData(pdf)
         self._buffer.open(QIODevice.OpenModeFlag.ReadOnly)
@@ -42,7 +43,6 @@ class PageDialog(Dialog):
         if self._doc.pageCount() != self._total:
             self.deleteLater()
             raise OSError(INVALID_PDF)
-        self.view = QPdfView(self)
         self.view.setFrameShape(QFrame.Shape.NoFrame)
         self.view.setPageMode(QPdfView.PageMode.SinglePage)
         self.view.setZoomMode(QPdfView.ZoomMode.FitInView)
@@ -175,8 +175,9 @@ class PageDialog(Dialog):
         self.note.setText(self._tr("page", "duplicate" if indices else "none"))
 
     def done(self, result: int) -> None:
-        """停止渲染后再释放 PDF 设备。"""
-        self.view.setDocument(None)
+        """关闭文档和设备，由视图在销毁时释放所属的文档对象。"""
+        # 向 QPdfView 传入空文档会让 Qt 的链接模型尝试连接空对象。
+        self.view.hide()
         self._doc.close()
         self._buffer.close()
         super().done(result)
