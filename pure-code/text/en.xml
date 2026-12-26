@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <texts language="en">
+  <group name="dialog">
+    <text key="ok">OK</text>
+    <text key="cancel">Cancel</text>
+    <text key="acknowledge">OK</text>
+  </group>
   <group name="toolbar">
     <text key="select_dir">Select Project Directory</text>
     <text key="sort_files">Adjust File Order</text>
@@ -77,6 +82,9 @@
     <text key="confirm_delete_title">Delete Language</text>
     <text key="confirm_delete">Delete the custom language "{name}"? This cannot be undone.</text>
     <text key="save_failed">Save Failed</text>
+    <text key="name_required">Enter a language name.</text>
+    <text key="extensions_required">Enter at least one file extension.</text>
+    <text key="comments_required">Enter a line or block comment marker.</text>
     <text key="pair_error">Block comment tokens must be written as start/end pairs</text>
     <text key="saved">Language rule saved</text>
     <text key="storage_error">Could not access language rules. Reopen Language Settings, check your rules and try again. See the logs for details.</text>

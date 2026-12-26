@@ -73,25 +73,20 @@ class PureCodeMainWidget(QWidget):
     """PureCode 主界面控件（状态机驱动工具栏动作可用性）"""
 
     def __init__(
-        self,
-        services: "PluginServices | None",
-        service: PureCodeService,
-        plugin_id: "str | None",
-        parent=None,
+        self, services: PluginServices | None, service: PureCodeService,
+        plugin_id: str | None, parent: QWidget | None = None,
     ) -> None:
-        """
-        Args:
-            services: 框架注入的服务容器（任务管理/日志/取词），可为 None
-            service: 插件服务门面（业务入口）
-            plugin_id: 插件 UUID（后台任务注册与语言覆盖信号比对依据）
-            parent: 父控件
-        """
+        """绑定框架服务、插件业务门面与插件 UUID，构建工作区的主控件。"""
         super().__init__(parent)
         self._services = services
         self._service = service
         self._plugin_id = plugin_id
         self._i18n = services.localization if services else None
         self._logger = services.logger if services else None
+        self._init_view()
+
+    def _init_view(self) -> None:
+        """初始化项目状态及视图，连接动作并应用当前插件语言。"""
         self._state = _UiState.IDLE
         self._project_root: "str | None" = None
         self._custom_order: "list[str] | None" = None
@@ -225,8 +220,7 @@ class PureCodeMainWidget(QWidget):
         """扫描成功：空项目直接提示；否则弹文件类型粗选对话框"""
         if not scan.files:
             self._restore_project_state()
-            Dialog.info(self, self._tr("file_type", "title"),
-                        self._tr("file_type", "empty"))
+            self._show_info(self._tr("file_type", "title"), self._tr("file_type", "empty"))
             return
         dialog = FileTypeDialog(self._tr, scan.extension_counts, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
@@ -254,8 +248,8 @@ class PureCodeMainWidget(QWidget):
         self._settings_panel.append_log(self._tr("task", "scan_failed", error=error))
         if self._logger is not None:
             self._logger.error(MODULE_NAME, f"目录扫描失败: {error}")
-        Dialog.info(self, self._tr("task", "scan_failed_title"),
-                    self._tr("task", "scan_failed", error=error))
+        self._show_info(self._tr("task", "scan_failed_title"),
+                        self._tr("task", "scan_failed", error=error))
 
     # ===== 导出流程 =====
 
@@ -334,7 +328,7 @@ class PureCodeMainWidget(QWidget):
         self._settings_panel.append_log(self._tr(
             "task", "export_done", count=result["file_count"],
             path=result["output_path"]))
-        Dialog.info(self, self._tr("export", "done_title"), self._tr(
+        self._show_info(self._tr("export", "done_title"), self._tr(
             "export", "done_msg", count=result["file_count"],
             path=result["output_path"]))
 
@@ -343,8 +337,8 @@ class PureCodeMainWidget(QWidget):
         self._settings_panel.append_log(self._tr("task", "export_failed", error=error))
         if self._logger is not None:
             self._logger.error(MODULE_NAME, f"导出任务失败: {error}")
-        Dialog.info(self, self._tr("export", "fail_title"),
-                    self._tr("export", "fail_msg", error=error))
+        self._show_info(self._tr("export", "fail_title"),
+                        self._tr("export", "fail_msg", error=error))
 
     def _ordered_checked_files(self) -> list[str]:
         """勾选文件按自定义顺序（若有）排列，未列入的按默认顺序追加"""
@@ -388,7 +382,7 @@ class PureCodeMainWidget(QWidget):
         self._settings_panel.append_log(message)
         title = (self._tr("export", "fail_title") if name == TASK_NAME_EXPORT
                  else self._tr("task", "scan_failed_title"))
-        Dialog.info(self, title, message)
+        self._show_info(title, message)
 
     def _run_sync(self, func: Callable, callback: Callable, args: tuple) -> None:
         """同步降级路径：包装为与后台任务一致的回调签名"""
@@ -412,7 +406,11 @@ class PureCodeMainWidget(QWidget):
                 enabled = enabled and bool(self._tree_panel.checked_files())
             action.setEnabled(enabled)
 
-    # ===== 国际化与日志 =====
+    # ===== 国际化与提示 =====
+
+    def _show_info(self, title: str, message: str) -> None:
+        """非阻塞结果提示，按钮也遵循当前插件的语言覆盖。"""
+        Dialog.info(self, title, message, ok_text=self._tr("dialog", "acknowledge"))
 
     def _retranslate_ui(self) -> None:
         """语言切换：重取工具栏与各面板文案"""

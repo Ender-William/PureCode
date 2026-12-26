@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <texts language="zh">
+  <group name="dialog">
+    <text key="ok">确定</text>
+    <text key="cancel">取消</text>
+    <text key="acknowledge">知道了</text>
+  </group>
   <group name="toolbar">
     <text key="select_dir">选择项目目录</text>
     <text key="sort_files">调整文件顺序</text>
@@ -77,6 +82,9 @@
     <text key="confirm_delete_title">删除语言</text>
     <text key="confirm_delete">确定删除自定义语言「{name}」吗？此操作不可撤销。</text>
     <text key="save_failed">保存失败</text>
+    <text key="name_required">请填写语言名称。</text>
+    <text key="extensions_required">请填写至少一个文件扩展名。</text>
+    <text key="comments_required">请填写单行注释符或块注释符。</text>
     <text key="pair_error">块注释符须按「起始符 结束符」成对填写</text>
     <text key="saved">语言规则已保存</text>
     <text key="storage_error">无法读写语言规则。请稍后重新打开语言设置，核对规则后重试。详情请查看日志。</text>

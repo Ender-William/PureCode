@@ -32,6 +32,9 @@ from InstructionX_UIKit.components import (
 
 from ..function.models import (
     DEFAULT_ESCAPE_CHAR,
+    ERROR_COMMENTS_REQUIRED,
+    ERROR_EXTENSIONS_REQUIRED,
+    ERROR_NAME_REQUIRED,
     FIELD_BLOCK_COMMENTS,
     FIELD_BUILTIN,
     FIELD_DOCSTRINGS,
@@ -80,13 +83,9 @@ class LanguageDialog(Dialog):
         rule_store: RuleStore,
         parent=None,
     ) -> None:
-        """
-        Args:
-            tr: 取词函数 (group, key, **params) -> str
-            rule_store: 语言规则存储（读写生效规则的唯一入口）
-            parent: 父控件
-        """
-        super().__init__(parent, title=tr("language", "title"))
+        """按插件语言展示规则存储。读取失败抛出 RuleStorageError，由主界面提示。"""
+        super().__init__(parent, title=tr("language", "title"),
+                         ok_text=tr("dialog", "ok"), cancel_text=tr("dialog", "cancel"))
         self._tr = tr
         self._store = rule_store
         self._mode = _EditorMode.IDLE
@@ -134,7 +133,8 @@ class LanguageDialog(Dialog):
 
     def _build_form(self, parent: QWidget) -> FormLayout:
         """规则表单：名称/扩展名/注释符/字符串界定符/文档字符串/嵌套块注释"""
-        form = FormLayout(parent)
+        # 右侧面板已经安装了纵向布局，子表单由 addLayout 接管。
+        form = FormLayout()
         self._name_edit = LineEdit(parent=parent)
         self._extensions_edit = LineEdit(placeholder=PLACEHOLDER_EXTENSIONS, parent=parent)
         self._line_edit = LineEdit(placeholder=PLACEHOLDER_LINE, parent=parent)
@@ -255,9 +255,16 @@ class LanguageDialog(Dialog):
         """删除（槽函数）：确认后删除自定义语言"""
         name = self._selected_name()
         if name:
-            Dialog.confirm(self, self._tr("language", "confirm_delete_title"),
-                           self._tr("language", "confirm_delete", name=name),
-                           on_result=lambda ok: self._delete_rule(name, ok))
+            self._confirm_delete(name)
+
+    def _confirm_delete(self, name: str) -> None:
+        """按插件语言确认删除，回调固定为打开弹窗时选中的语言。"""
+        Dialog.confirm(
+            self, self._tr("language", "confirm_delete_title"),
+            self._tr("language", "confirm_delete", name=name),
+            on_result=lambda ok: self._delete_rule(name, ok),
+            ok_text=self._tr("language", "delete"),
+            cancel_text=self._tr("dialog", "cancel"))
 
     def _on_restore(self) -> None:
         """恢复内置默认（槽函数）"""
@@ -288,8 +295,7 @@ class LanguageDialog(Dialog):
         try:
             errors = self._store.save_user_rule(rule)
             if errors:
-                Message.warning(self, self._tr("language", "save_failed")
-                                + "：" + "；".join(errors))
+                Message.warning(self, self._validation_message(errors))
                 return
             self._reload_list(select_name=rule[FIELD_NAME].strip())
         except RuleStorageError:
@@ -300,6 +306,16 @@ class LanguageDialog(Dialog):
             Message.warning(self, self._tr("language", "memory_only"))
         else:
             Message.success(self, self._tr("language", "saved"))
+
+    def _validation_message(self, errors: list[str]) -> str:
+        """翻译表单可产生的校验结果，保留业务层原有中文错误列表契约。"""
+        messages = {
+            ERROR_NAME_REQUIRED: self._tr("language", "name_required"),
+            ERROR_EXTENSIONS_REQUIRED: self._tr("language", "extensions_required"),
+            ERROR_COMMENTS_REQUIRED: self._tr("language", "comments_required"),
+        }
+        fallback = self._tr("language", "save_failed")
+        return "\n".join(messages.get(error, fallback) for error in errors)
 
     def _delete_rule(self, name: str, confirmed: bool) -> None:
         """确认后删除自定义语言并回到空闲态"""
