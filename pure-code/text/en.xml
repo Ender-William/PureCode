@@ -52,6 +52,9 @@
     <text key="fail_msg">Export failed: {error}. Close any app using the document, check the destination and available disk space, then try again. See the log for details.</text>
     <text key="stale">Files or rules have changed. Check again before exporting.</text>
     <text key="no_content">No code to export. Check filters, encoding and file options.</text>
+    <text key="word_unavailable">Could not paginate. Check that Microsoft Word is installed and activated, or export the full DOCX directly.</text>
+    <text key="invalid_pdf">The preview is unreadable or the page count differs from Word. Generate a new preview.</text>
+    <text key="pdf_target">Choose a regular .pdf file. Other file types, folders and links are not accepted.</text>
   </group>
   <group name="task">
     <text key="submit_rejected">The background service is busy or stopped. The task did not start. Please try again later.</text>
@@ -288,5 +291,37 @@
     <text key="open">Open file</text>
     <text key="folder">Open folder</text>
     <text key="open_failed">Check that the file still exists and a default application is available.</text>
+  </group>
+  <group name="page">
+    <text key="title">Word print preview</text>
+    <text key="save">Save PDF</text>
+    <text key="close">Close</text>
+    <text key="paper">Fit page</text>
+    <text key="width">Fit width</text>
+    <text key="previous">Previous page</text>
+    <text key="next">Next page</text>
+    <text key="jump">Go to page</text>
+    <text key="of">/ {pages}</text>
+    <text key="current">Page {number}</text>
+    <text key="actual">Word pagination</text>
+    <text key="actual_count">Total pages · {pages}</text>
+    <text key="summary">Word pagination ready · {pages} pages</text>
+    <text key="mode">Save as PDF</text>
+    <text key="full">All pages</text>
+    <text key="edges">First &amp; last</text>
+    <text key="first">First pages</text>
+    <text key="last">Last pages</text>
+    <text key="selected">Pages to save · {count}</text>
+    <text key="duplicate">Overlapping pages are included once.</text>
+    <text key="none">Select at least one page.</text>
+    <text key="hint">The PDF keeps the original layout and page numbers. Close this preview and choose Export Word for the full editable file.</text>
+    <text key="path_title">Save pages as PDF</text>
+    <text key="path_filter">PDF document (*.pdf)</text>
+    <text key="loading">Paginating with Microsoft Word…</text>
+    <text key="saving">Saving selected pages…</text>
+    <text key="success">PDF saved · {pages} pages · {path}</text>
+    <text key="tip">Preview the actual pagination in Microsoft Word and save a PDF.</text>
+    <text key="included">Included</text>
+    <text key="omitted">Not selected</text>
   </group>
 </texts>

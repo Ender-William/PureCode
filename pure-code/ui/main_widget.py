@@ -34,8 +34,10 @@ from utils.thread_utils import run_in_ui_thread
 from ..function.export_pipeline import NO_CONTENT, REVIEW_CHANGED
 from ..function.file_order import ordered_selection
 from ..function.output_guard import INVALID_PACKAGE, OutputConflictError
+from ..function.page_selection import INVALID_PDF, PagePreview
 from ..function.project_plan import ProjectPlan
 from ..function.rule_store import RuleStorageError
+from ..function.word_preview import WORD_UNAVAILABLE
 from ..service import PureCodeService
 from .delivery import Delivery
 from .file_tree_panel import FileTreePanel
@@ -59,6 +61,9 @@ EXPORT_NAME_TEMPLATE = "{name}_code.docx"
 TASK_NAME_SCAN = "pure-code-scan"
 TASK_NAME_REVIEW = "pure-code-review"
 TASK_NAME_EXPORT = "pure-code-export"
+TASK_NAME_PREVIEW = "pure-code-preview"
+TASK_NAME_PDF = "pure-code-pdf"
+OUTPUT_TASKS = (TASK_NAME_EXPORT, TASK_NAME_PREVIEW, TASK_NAME_PDF)
 
 
 class _UiState(Enum):
@@ -143,6 +148,7 @@ class PureCodeMainWidget(QWidget):
                                      self._snapshot, self._apply_plan, self)
         self._delivery = Delivery(self._tr, self._logger, self._memory, self._review, self)
         self._settings_panel.template.clicked.connect(self._delivery.configure)
+        self._settings_panel.preview.clicked.connect(self._preview_pages)
         self._settings_panel.body_layout().addWidget(self._delivery.result)
         self._header.plans.clicked.connect(self._memory.manage)
         self._welcome.resume.clicked.connect(lambda: self._start_scan(self._memory.last))
@@ -365,7 +371,7 @@ class PureCodeMainWidget(QWidget):
         self._memory.schedule()
         self._apply_state()
 
-    def _start_review(self, exporting: bool = False) -> None:
+    def _start_review(self, continuation: Callable | None = None) -> None:
         """提交检查，冻结当前选择和处理选项。"""
         self._tree_panel.flush()
         files = self._ordered_checked_files()
@@ -377,15 +383,15 @@ class PureCodeMainWidget(QWidget):
         self._settings_panel.begin_progress()
         self._settings_panel.append_log(self._tr("workspace", "working"))
         self._submit_task(TASK_NAME_REVIEW, self._service.review_files,
-                          partial(self._review_finished, exporting),
+                          partial(self._review_finished, continuation),
                           (self._project_root, files, self._review.options(),
                            ProgressBatch(self._on_export_progress)))
 
-    def _review_finished(self, exporting, _task_id, status, result, error) -> None:
+    def _review_finished(self, continuation, _task_id, status, result, error) -> None:
         """工作线程只转发结果。"""
-        run_in_ui_thread(self._show_review, exporting, status, result, error)
+        run_in_ui_thread(self._show_review, continuation, status, result, error)
 
-    def _show_review(self, exporting, status, result, error) -> None:
+    def _show_review(self, continuation, status, result, error) -> None:
         """展示清单，有风险时等待用户明确确认。"""
         if not _is_cpp_alive(self):
             return
@@ -396,8 +402,8 @@ class PureCodeMainWidget(QWidget):
             self._review.invalidate()
             self._report_export_failure(error)
             return
-        if self._review.show(result, exporting):
-            self._start_export_flow(self._ordered_checked_files())
+        if self._review.show(result, bool(continuation)) and continuation:
+            continuation()
 
     def _start_export_flow(self, files: list[str]) -> None:
         """先检查再询问输出文件名；没有有效正文时不弹出保存窗口。"""
@@ -405,7 +411,7 @@ class PureCodeMainWidget(QWidget):
             Message.warning(self, self._tr("export", "no_selection"))
             return
         if self._review.report is None:
-            self._start_review(exporting=True)
+            self._start_review(self._on_start_export)
             return
         if not self._review.report.summary()["included"]:
             Message.warning(self, self._tr("review", "none"))
@@ -413,6 +419,37 @@ class PureCodeMainWidget(QWidget):
         output_path = self._ask_output_path()
         if output_path:
             self._begin_export(files, output_path)
+
+    def _preview_pages(self) -> None:
+        """与普通导出共用同一检查。风险项首次出现时暂停，等待用户再次点击。"""
+        self._tree_panel.flush()
+        report = self._review.report
+        if report is None:
+            self._start_review(self._preview_pages)
+            return
+        if not report.summary()["included"]:
+            Message.warning(self, self._tr("review", "none"))
+            return
+        self._set_state(_UiState.EXPORTING)
+        self._settings_panel.waiting(self._tr("page", "loading"))
+        self._submit_task(TASK_NAME_PREVIEW, self._service.preview_document, self._on_export_finished,
+                          (self._project_root, self._ordered_checked_files(), self._review.options(),
+                           report.revision, self._delivery.current()))
+
+    def _choose_pages(self, proof: PagePreview) -> None:
+        """分页结果限定在当前预览，用户确认保存后再提交后台选页任务。"""
+        self._settings_panel.append_log(self._tr("page", "summary", pages=proof.total))
+        try:
+            choice = self._delivery.choose_pages(proof)
+        except OSError as exc:
+            self._report_export_failure(exc)
+            return
+        if choice is None:
+            return
+        self._set_state(_UiState.EXPORTING)
+        self._settings_panel.waiting(self._tr("page", "saving"))
+        self._submit_task(TASK_NAME_PDF, self._service.save_pages, self._on_export_finished,
+                          (proof, self._project_root, self._ordered_checked_files(), *choice))
 
     def _ask_output_path(self) -> "str | None":
         """保存对话框：预填 {项目名}_code.docx"""
@@ -469,6 +506,9 @@ class PureCodeMainWidget(QWidget):
         self._set_state(_UiState.READY)
         success = status == TaskStatus.COMPLETED and result is not None
         self._settings_panel.finish_progress(success)
+        if success and isinstance(result, PagePreview):
+            self._choose_pages(result)
+            return
         if success:
             self._report_export_success(result)
             return
@@ -478,8 +518,13 @@ class PureCodeMainWidget(QWidget):
 
     def _report_export_success(self, result: dict) -> None:
         """导出成功：记录跳过/无规则清单 + 完成日志 + 弹窗告知"""
-        self._memory.output_saved(result["output_path"])
         self._delivery.result.saved(result["output_path"])
+        if "pages" in result:
+            text = self._tr("page", "success", pages=result["pages"], path=result["output_path"])
+            self._settings_panel.append_log(text)
+            self._show_info(self._tr("export", "done_title"), text)
+            return
+        self._memory.output_saved(result["output_path"])
         lines = [self._tr("task", "skipped_item", file=path) for path in result.get("skipped", [])]
         lines += [self._tr("task", "unmatched_item", file=path) for path in result.get("unmatched", [])]
         lines.append(self._tr("task", "export_done", count=result["file_count"], path=result["output_path"]))
@@ -506,7 +551,8 @@ class PureCodeMainWidget(QWidget):
             OutputConflictError.TARGET: "unsafe_target",
             OutputConflictError.CHANGED: "target_changed",
             OutputConflictError.EMPTY: "empty_overwrite",
-            INVALID_PACKAGE: "invalid_package",
+            INVALID_PACKAGE: "invalid_package", INVALID_PDF: "invalid_pdf",
+            WORD_UNAVAILABLE: "word_unavailable", OutputConflictError.PDF_TARGET: "pdf_target",
             REVIEW_CHANGED: "stale", NO_CONTENT: "no_content",
         }
         key = keys.get(error)
@@ -566,7 +612,7 @@ class PureCodeMainWidget(QWidget):
 
     def _submission_failed(self, name: str, error: Exception | None = None) -> None:
         """恢复被拒绝任务的界面状态，记录任务名与异常，并提供重试建议。"""
-        if name == TASK_NAME_EXPORT:
+        if name in OUTPUT_TASKS:
             self._settings_panel.finish_progress(False)
         if name == TASK_NAME_REVIEW:
             self._review.invalidate()
@@ -577,7 +623,7 @@ class PureCodeMainWidget(QWidget):
         message = (self._tr("task", "submit_failed", error=error) if error is not None
                    else self._tr("task", "submit_rejected"))
         self._settings_panel.append_log(message)
-        title = (self._tr("export", "fail_title") if name == TASK_NAME_EXPORT
+        title = (self._tr("export", "fail_title") if name in OUTPUT_TASKS
                  else self._tr("task", "scan_failed_title"))
         self._show_info(title, message)
 
@@ -617,6 +663,7 @@ class PureCodeMainWidget(QWidget):
         self._tree_panel.setEnabled(ready)
         self._review.set_enabled(ready, selected)
         self._settings_panel.tools.setEnabled(ready)
+        self._settings_panel.preview.setEnabled(selected)
         for key, action in self._actions.items():
             available = self._state in _ACTION_STATES[key]
             if key in {"start_export", "sort_files"}:

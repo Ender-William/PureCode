@@ -52,6 +52,9 @@
     <text key="fail_msg">导出失败：{error}。请关闭正在使用目标文档的程序，检查保存路径和磁盘空间后重试。详情请查看日志。</text>
     <text key="stale">检查后文件或语言规则有变动，请重新检查再导出。</text>
     <text key="no_content">没有可导出的正文，请检查筛选、编码和处理方式。</text>
+    <text key="word_unavailable">无法使用本机 Word 分页。请确认 Microsoft Word 已安装并激活，或直接导出完整 DOCX。</text>
+    <text key="invalid_pdf">分页文档无法读取或页数与 Word 不一致，请重新预览。</text>
+    <text key="pdf_target">请选择普通的 .pdf 文件，不能写入其他格式、目录或链接。</text>
   </group>
   <group name="task">
     <text key="submit_rejected">后台任务系统繁忙或已停止，任务未启动。请稍后重试。</text>
@@ -288,5 +291,37 @@
     <text key="open">打开文档</text>
     <text key="folder">打开目录</text>
     <text key="open_failed">无法打开，请确认文件仍存在，且系统已设置默认打开程序。</text>
+  </group>
+  <group name="page">
+    <text key="title">Word 分页预览</text>
+    <text key="save">另存 PDF</text>
+    <text key="close">关闭</text>
+    <text key="paper">完整页面</text>
+    <text key="width">适合宽度</text>
+    <text key="previous">上一页</text>
+    <text key="next">下一页</text>
+    <text key="jump">跳至页码</text>
+    <text key="of">/ {pages}</text>
+    <text key="current">第 {number} 页</text>
+    <text key="actual">Word 实际分页</text>
+    <text key="actual_count">共 {pages} 页</text>
+    <text key="summary">Word 分页完成，共 {pages} 页</text>
+    <text key="mode">另存范围</text>
+    <text key="full">全部页</text>
+    <text key="edges">首尾页</text>
+    <text key="first">前几页</text>
+    <text key="last">后几页</text>
+    <text key="selected">将保存 {count} 页</text>
+    <text key="duplicate">首尾重叠的页面只保存一次。</text>
+    <text key="none">至少选择一页。</text>
+    <text key="hint">PDF 保留此处显示的页码与排版。需要完整可编辑文档时，请关闭预览后选择“导出 Word”。</text>
+    <text key="path_title">保存分页文档</text>
+    <text key="path_filter">PDF 文档 (*.pdf)</text>
+    <text key="loading">正在使用本机 Word 分页…</text>
+    <text key="saving">正在保存选定页面…</text>
+    <text key="success">已另存 {pages} 页 · {path}</text>
+    <text key="tip">使用本机 Microsoft Word 查看实际分页，并可另存 PDF。</text>
+    <text key="included">此页将保存</text>
+    <text key="omitted">此页未选</text>
   </group>
 </texts>

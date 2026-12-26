@@ -6,7 +6,7 @@ from PySide6.QtCore import QSignalBlocker, Signal
 from PySide6.QtWidgets import QHBoxLayout, QPlainTextEdit, QStackedWidget, QWidget
 
 from InstructionX_UIKit import T
-from InstructionX_UIKit.components import Card, ProgressBar, Switch
+from InstructionX_UIKit.components import Card, ProgressBar, Spinner, Switch
 
 from .controls import Caption, Elided, Tool
 from .review_panel import ReviewPanel
@@ -58,10 +58,12 @@ class SettingsPanel(Card):
     def _build_tools(self) -> None:
         self.tools = QWidget(self)
         self.template = Tool("page-edit", self.tools, "text")
+        self.preview = Tool("page-search", self.tools, "text")
         row = QHBoxLayout(self.tools)
         row.setSpacing(T("space.1"))
         row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(self.template)
+        row.addWidget(self.preview)
         row.addWidget(self.recheck)
         self.recheck.hide()
         self.set_extra(self.tools)
@@ -79,6 +81,9 @@ class SettingsPanel(Card):
 
     def _status_row(self) -> QHBoxLayout:
         row = QHBoxLayout()
+        self._spinner = Spinner("sm", parent=self)
+        self._spin(False)
+        row.addWidget(self._spinner)
         row.addWidget(self._progress_label, 1)
         self._progress_bar.setFixedWidth(BAR_WIDTH)
         self._progress_bar.hide()
@@ -100,6 +105,16 @@ class SettingsPanel(Card):
             self._keep_switch.setChecked(keep_unmatched)
             self._blank_switch.setChecked(remove_blank_lines)
 
+    def _spin(self, active: bool) -> None:
+        self._spinner.set_spinning(active)
+        self._spinner.setVisible(active)
+
+    def waiting(self, text: str) -> None:
+        """Word 不提供百分比，等待时使用不定进度，避免虚报完成度。"""
+        self.reset_progress()
+        self._spin(True)
+        self.append_log(text)
+
     def begin_progress(self) -> None:
         """提交新任务时归零。"""
         self._progress_bar.set_status("normal")
@@ -114,12 +129,14 @@ class SettingsPanel(Card):
 
     def finish_progress(self, success: bool) -> None:
         """仅完成后填满进度，失败保留已完成的部分。"""
+        self._spin(False)
         if success:
             self._progress_bar.setValue(self._progress_bar.maximum())
         self._progress_bar.set_status("success" if success else "error")
 
     def reset_progress(self) -> None:
         """项目或清单变动后收起旧进度。"""
+        self._spin(False)
         self._progress_bar.set_status("normal")
         self._progress_bar.setValue(0)
         self._progress_bar.hide()
@@ -145,6 +162,8 @@ class SettingsPanel(Card):
         self._log_toggle.setText(self._tr("workspace", "logs"))
         self._log_view.setAccessibleName(self._tr("settings", "log_title"))
         self.template.setText(self._tr("word", "layout"))
+        self.preview.setText(self._tr("word", "preview"))
+        self.preview.setToolTip(self._tr("page", "tip"))
         self.recheck.setToolTip(self._tr("workspace", "recheck"))
         self.recheck.setAccessibleName(self.recheck.toolTip())
         self.review.retranslate()
