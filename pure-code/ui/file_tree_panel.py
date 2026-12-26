@@ -30,6 +30,7 @@ class FileTreePanel(Card):
         self._paths: dict[str, QTreeWidgetItem] = {}
         self._directories: dict[tuple, QTreeWidgetItem] = {}
         self._checked: set[str] = set()
+        self._deselected: set[str] = set()
         self._tree = Tree(checkable=True, parent=self)
         self._tree.setUniformRowHeights(True)
         self._tree.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
@@ -71,10 +72,12 @@ class FileTreePanel(Card):
         self.clear_all.clicked.connect(lambda: self._mark_visible(UNCHECK))
         ThemeManager.instance().theme_changed.connect(self._icons)
 
-    def load_files(self, files: list[str], checked: set[str] | None = None) -> None:
+    def load_files(self, files: list[str], checked: set[str] | None = None, *, refilter: bool = False) -> None:
         """按默认顺序加载相对路径，checked 缺省时全部勾选，空集合表示全不选。"""
         self._pending.stop()
         self._query.stop()
+        if not refilter:
+            self._deselected.clear()
         with QSignalBlocker(self._tree), QSignalBlocker(self._search):
             self._search.clear()
             self._tree.clear()
@@ -110,8 +113,10 @@ class FileTreePanel(Card):
                 item.setIcon(0, folder)
 
     def refiltered(self, files: list[str]) -> set[str]:
-        """仅重新筛选类型时保留原勾选，新纳入的类型默认勾选。"""
-        return self._checked | (set(files) - self._paths.keys())
+        """同一会话中暂时隐藏的文件重现时保留其未选状态，新纳入的类型默认勾选。"""
+        self._deselected.update(self._paths.keys() - self._checked)
+        self._deselected.difference_update(self._checked)
+        return set(files) - self._deselected
 
     def checked_count(self) -> int:
         """返回当前勾选数，无需遍历 Qt 节点。"""

@@ -12,8 +12,8 @@
     <text key="start_export">Export Word</text>
   </group>
   <group name="file_type">
-    <text key="title">Select File Types</text>
-    <text key="hint">Choose file types to load. Refine your selection in the file tree.</text>
+    <text key="title">Filter project files</text>
+    <text key="hint">Select types to load. You can refine your selection or change filters later.</text>
     <text key="select_all">Select All</text>
     <text key="clear_all">Clear</text>
     <text key="no_extension">(no extension)</text>
@@ -22,6 +22,17 @@
     <text key="recognized">Source files</text>
     <text key="need_one">Select at least one file type</text>
     <text key="summary">{types} types · {files} files</text>
+    <text key="types">File types</text>
+    <text key="filtered">Types · {types}    Excluded · {excluded}    Files to load · {remaining}</text>
+    <text key="empty_filter">All matching files are excluded. Change the file types or rules.</text>
+    <text key="exclude">Exclusions</text>
+    <text key="presets">Add presets</text>
+    <text key="clear_patterns">Clear rules</text>
+    <text key="example">One per line, e.g. vendor/, *.min.js or src/**/test_*.py</text>
+    <text key="rules_hint">One per line, case-insensitive. A trailing / matches folders. Use * within a name or ** across folders.</text>
+    <text key="invalid">Use relative paths without .., drive letters or ! prefixes. Up to {limit} patterns, {length} characters each.</text>
+    <text key="recount">Checking exclusions…</text>
+    <text key="preset_hint">Add exclusions for common dependencies, generated code and minified assets.</text>
   </group>
   <group name="tree">
     <text key="stats">{checked} of {total} selected</text>
@@ -143,7 +154,7 @@
     <text key="step_word_hint">Set the layout and export to Word</text>
     <text key="private">Processed locally. Your source files stay unchanged.</text>
     <text key="files">Project files</text>
-    <text key="types">Filter file types</text>
+    <text key="types">File types and exclusions</text>
     <text key="check">Check files</text>
     <text key="recheck">Recheck</text>
     <text key="working">Checking files…</text>

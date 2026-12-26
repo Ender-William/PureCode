@@ -310,15 +310,16 @@ class PureCodeMainWidget(QWidget):
 
     def _refilter_project(self) -> None:
         if self._scan is not None:
-            self._choose_types(self._scan, self._extensions)
+            self._choose_types(self._scan, self._extensions, self._memory.patterns)
 
-    def _choose_types(self, scan, selected: set[str]) -> None:
+    def _choose_types(self, scan, selected: set[str], patterns: tuple[str, ...] = ()) -> None:
         """先确认有效类型，取消或清空时不替换原项目。"""
         dialog = FileTypeDialog(self._tr, scan.extension_counts, self,
-                                recognized=scan.recognized, selected=selected)
+                                recognized=scan.recognized, selected=selected,
+                                files=scan.files, patterns=patterns)
         try:
             if dialog.exec() == QDialog.DialogCode.Accepted and dialog.selected_extensions():
-                self._load_project(scan, dialog.selected_extensions())
+                self._load_project(scan, dialog.selected_extensions(), patterns=dialog.selected_patterns())
             else:
                 self._restore_project_state()
         finally:
@@ -328,18 +329,19 @@ class PureCodeMainWidget(QWidget):
         """新目录尚未确认时，保留原项目的文件树、勾选和排序。"""
         self._set_state(_UiState.READY if self._project_root else _UiState.IDLE)
 
-    def _load_project(self, scan, selected_extensions: set[str], plan: ProjectPlan | None = None) -> None:
+    def _load_project(self, scan, selected_extensions: set[str], plan: ProjectPlan | None = None,
+                      *, patterns: tuple[str, ...] = ()) -> None:
         """应用项目或已确认的方案，重筛时保留交集文件的勾选。"""
-        files = self._service.filter_files(scan.files, selected_extensions)
-        if self._scan is scan and plan is None:
-            checked = self._tree_panel.refiltered(files)
-        else:
-            checked = self._bind_project(scan, plan)
+        patterns = plan.patterns if plan else patterns
+        files = self._service.filter_files(scan.files, selected_extensions, patterns)
+        refilter = self._scan is scan and plan is None
+        checked = self._tree_panel.refiltered(files) if refilter else self._bind_project(scan, plan)
+        self._memory.patterns = patterns
         self._project_root = scan.root
         self._scan = scan
         self._extensions = selected_extensions
         self._settings_panel.reset_progress()
-        self._tree_panel.load_files(files, checked)
+        self._tree_panel.load_files(files, checked, refilter=refilter)
         self._set_state(_UiState.READY)
         self._settings_panel.append_log(self._tr(
             "task", "scan_done", total=len(scan.files), loaded=len(files)))
