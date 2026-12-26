@@ -36,6 +36,8 @@
     <text key="fail_msg">导出过程中发生错误：{error}。请检查输出路径是否可写，或查看日志了解详情。</text>
   </group>
   <group name="task">
+    <text key="submit_rejected">后台任务系统繁忙或已停止，任务未启动。请稍后重试。</text>
+    <text key="submit_failed">提交后台任务失败：{error}。请稍后重试，若问题持续请查看日志。</text>
     <text key="scanning">正在扫描项目目录…</text>
     <text key="scan_done">扫描完成：共发现 {total} 个文件，加载 {loaded} 个文件</text>
     <text key="scan_failed_title">扫描失败</text>

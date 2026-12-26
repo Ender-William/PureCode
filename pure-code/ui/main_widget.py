@@ -211,7 +211,7 @@ class PureCodeMainWidget(QWidget):
         if not _is_cpp_alive(self):
             return
         if status != TaskStatus.COMPLETED or result is None:
-            self._set_state(_UiState.IDLE)
+            self._restore_project_state()
             self._report_scan_error(error)
             return
         self._after_scan(result)
@@ -219,15 +219,19 @@ class PureCodeMainWidget(QWidget):
     def _after_scan(self, scan) -> None:
         """扫描成功：空项目直接提示；否则弹文件类型粗选对话框"""
         if not scan.files:
-            self._set_state(_UiState.IDLE)
+            self._restore_project_state()
             Dialog.info(self, self._tr("file_type", "title"),
                         self._tr("file_type", "empty"))
             return
         dialog = FileTypeDialog(self._tr, scan.extension_counts, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
-            self._set_state(_UiState.IDLE)
+            self._restore_project_state()
             return
         self._load_project(scan, dialog.selected_extensions())
+
+    def _restore_project_state(self) -> None:
+        """新目录尚未确认时，保留原项目的文件树、勾选和排序。"""
+        self._set_state(_UiState.READY if self._project_root else _UiState.IDLE)
 
     def _load_project(self, scan, selected_extensions: set[str]) -> None:
         """按粗选类型过滤并加载文件树，进入就绪态"""
@@ -243,7 +247,8 @@ class PureCodeMainWidget(QWidget):
     def _report_scan_error(self, error) -> None:
         """扫描失败：日志 + 弹窗双通道告知"""
         self._settings_panel.append_log(self._tr("task", "scan_failed", error=error))
-        self._log("ERROR", f"目录扫描失败: {error}")
+        if self._logger is not None:
+            self._logger.error(MODULE_NAME, f"目录扫描失败: {error}")
         Dialog.info(self, self._tr("task", "scan_failed_title"),
                     self._tr("task", "scan_failed", error=error))
 
@@ -331,7 +336,8 @@ class PureCodeMainWidget(QWidget):
     def _report_export_failure(self, error) -> None:
         """导出失败：日志 + 弹窗双通道告知"""
         self._settings_panel.append_log(self._tr("task", "export_failed", error=error))
-        self._log("ERROR", f"导出任务失败: {error}")
+        if self._logger is not None:
+            self._logger.error(MODULE_NAME, f"导出任务失败: {error}")
         Dialog.info(self, self._tr("export", "fail_title"),
                     self._tr("export", "fail_msg", error=error))
 
@@ -346,22 +352,47 @@ class PureCodeMainWidget(QWidget):
 
     # ===== 任务提交与状态机 =====
 
-    def _submit_task(self, name: str, func, callback, args: tuple = ()) -> None:
-        """提交后台任务；任务管理器不可用时降级为同步执行并记 WARNING"""
+    def _submit_task(self, name: str, func: Callable, callback: Callable, args: tuple) -> None:
+        """提交带位置参数的任务。仅在未注入管理器时同步执行，避免拒绝后阻塞 UI。"""
         manager = self._services.task_manager if self._services else None
         if manager is None:
-            self._log("WARNING", "任务管理器不可用，任务降级为同步执行")
+            if self._logger is not None:
+                self._logger.warning(MODULE_NAME, f"任务管理器不可用，同步执行 {name}")
             self._run_sync(func, callback, args)
             return
-        manager.register_async_task(self._plugin_id, name, func,
-                                    callback=callback, args=args)
+        try:
+            task_id = manager.register_async_task(
+                self._plugin_id, name, func, callback=callback, args=args)
+        except Exception as exc:
+            self._submission_failed(name, exc)
+            return
+        # 框架在队列满、超过配额或关闭时返回 None，不会再调用完成回调。
+        if task_id is None:
+            self._submission_failed(name)
 
-    def _run_sync(self, func, callback, args: tuple) -> None:
+    def _submission_failed(self, name: str, error: Exception | None = None) -> None:
+        """恢复被拒绝任务的界面状态，记录任务名与异常，并提供重试建议。"""
+        if name == TASK_NAME_EXPORT:
+            self._settings_panel.finish_progress(False)
+        self._restore_project_state()
+        if self._logger is not None:
+            reason = str(error) if error is not None else "后台任务系统未受理"
+            self._logger.error(MODULE_NAME, f"提交任务 {name} 失败：{reason}")
+        message = (self._tr("task", "submit_failed", error=error) if error is not None
+                   else self._tr("task", "submit_rejected"))
+        self._settings_panel.append_log(message)
+        title = (self._tr("export", "fail_title") if name == TASK_NAME_EXPORT
+                 else self._tr("task", "scan_failed_title"))
+        Dialog.info(self, title, message)
+
+    def _run_sync(self, func: Callable, callback: Callable, args: tuple) -> None:
         """同步降级路径：包装为与后台任务一致的回调签名"""
         try:
-            callback(None, TaskStatus.COMPLETED, func(*args), None)
+            result = func(*args)
         except Exception as exc:  # 降级路径须兜底，异常转入统一失败处理
             callback(None, TaskStatus.FAILED, None, exc)
+            return
+        callback(None, TaskStatus.COMPLETED, result, None)
 
     def _set_state(self, state: _UiState) -> None:
         """切换界面状态并刷新动作可用性"""
@@ -395,8 +426,3 @@ class PureCodeMainWidget(QWidget):
         if self._i18n is None:
             return key
         return self._i18n.tr(group, key, **params)
-
-    def _log(self, level: str, message: str) -> None:
-        """记录日志（logger 缺失时静默降级）"""
-        if self._logger is not None:
-            self._logger.log(level, MODULE_NAME, message)
