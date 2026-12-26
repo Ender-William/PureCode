@@ -37,11 +37,17 @@ Check the selected revision and its dependencies. `IXPlugin.json` declares `pyth
 
 1. **Open project**. PureCode initially selects extensions with known rules. If none match, it selects all types. Change the extension selection or add exclusions. Cancelling the dialog or encountering a scan failure preserves the current project.
 2. **Select and order files**. Search files or folders in the tree. Select and clear affect only search matches. The filter icon reopens type selection. Use **Order** to drag items, select groups with Ctrl or Shift, move them up, down, first or last, or reset the order. Each directory lists files first, then visits folders. Both groups are sorted by name without regard to case.
-3. **Check files**. Review included files, code lines, flags and skipped items. **Flagged** also shows included files that need attention. Select a row to locate it in the tree, adjust encoding, include it, keep the original or exclude it. Double-click a readable file to compare its contents.
+3. **Check files**. Review included files, code lines, flags and skipped items. **Flagged** shows items that need attention. **Empty** lists files that had no content before cleanup. Select a row to locate it in the tree, adjust the encoding or change the file action. Double-click a readable file with content to compare it.
 4. **Layout**. Choose a standard or compact template, configure headings, linked file index, header, footer, page numbers, font and margins. Review long lines and use **Preview** to check how Word paginates the document.
 5. **Export Word**. Without an existing review, export runs the checks first. If it pauses on flagged items, review them and repeat the action. Select a `.docx` path outside the project. When the export completes, open the document or its folder. **Log** and **Back to list** switch views without losing the filter.
 
 [Light workspace](pure-code/docs/images/main_window.png) · [Type filters](pure-code/docs/images/filters_en.png) · [File order](pure-code/docs/images/sort_dialog.png) · [Project plans](pure-code/docs/images/project_plans.png)
+
+### Find empty files
+
+The project tree marks zero-byte files as **Empty (0 B)** on opening a project. Click **Check files**, then choose [Empty](pure-code/docs/images/empty_files_en.png) to see files containing zero bytes, just a byte order mark (BOM) or only whitespace. The count covers the entire check. Searching by path narrows the visible list. Select a row and click the magnifying glass to locate it in the tree.
+
+These files stay selected and are skipped automatically, including their headings. After filling a placeholder, choose **Recheck** to refresh the markers. If removing comments leaves no content, look under **Flagged** for **Empty after cleanup**. Choose **Keep original** to include the original text.
 
 ### Filters, checks and project plans
 
@@ -120,18 +126,20 @@ request = {
     },
 }
 check = service.export_code_document(**request, preflight_only=True)
+print("Empty files", check["empty_files"])
 if check["included"] and not check["flagged"]:
     result = service.export_code_document(**request, revision=check["revision"])
     print(result["output_path"])
 else:
     for item in check["files"]:
-        print(item["path"], item["included"], item["issues"])
+        print(item["path"], item["included"], item["issues"], item["empty_kind"])
 ```
 
 - `list_supported_languages()` returns copies of effective rules. An overridden built-in retains its `builtin` flag.
 - `extensions=None` includes all scanned types. `py` and `.PY` are equivalent. `""` matches files without extensions. The API keeps blank lines and readable unmatched files by default. For preflight, pass `output_path=""` or specify a path to check destination conflicts as well.
 - `options` accepts `exclude_patterns`, `include_files`, `file_order`, `keep_unmatched`, `file_actions`, `encodings` and `document`. Use `include_files` for a subset and `file_order` for the leading files. The remaining files follow the scan order. Use project-relative paths in the filtered selection. `file_actions` maps paths to `auto`, `include`, `original` or `exclude`.
 - Preflight returns counts, `files`, `estimate` and `revision`. It excludes source text. Pass back `revision` on export to detect changes to reviewed content, order or rules. Layout changes alone leave this check valid.
+- `empty_files` counts source files whose `empty_kind` is `zero_bytes`, `bom_only` or `whitespace`. Files that become empty during cleanup use `after_cleanup`. All four retain the `empty` issue code. Other entries use `null`. See the [empty file specification in Chinese](pure-code/docs/req/2026-12-26/SPEC-empty-files-20261226.md).
 - Export returns `output_path`, `file_count`, `skipped` and `unmatched`. Unmatched files may be included. For individual decisions, check the `included` field in each preflight entry.
 - Direct calls raise `ValueError` for invalid options, empty output content or a stale review, its subclass `OutputConflictError` for conflicts, `RuleStorageError` for rule storage failures, and `OSError` for file system errors. The framework’s `call_plugin_method` wraps execution errors in `RuntimeError`. See the [detailed option reference in Chinese](pure-code/docs/req/2026-12-26/SPEC-workspace-20261226.md).
 
