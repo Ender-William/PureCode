@@ -26,6 +26,7 @@ class Decisions(QWidget):
 
     changed = Signal(str, object)
     locate = Signal(str)
+    preview = Signal(object)
 
     def __init__(self, tr: Callable, parent=None) -> None:
         super().__init__(parent)
@@ -35,10 +36,12 @@ class Decisions(QWidget):
         self.action = ComboBox(parent=self)
         self.encoding = ComboBox(parent=self)
         self.focus_file = Tool("search", self, "text")
+        self.compare = Tool("eye", self)
         self._build()
         self.action.activated.connect(self._apply)
         self.encoding.activated.connect(self._apply)
         self.focus_file.clicked.connect(self._locate)
+        self.compare.clicked.connect(lambda: self.preview.emit(self._entry))
 
     def _build(self) -> None:
         layout = QVBoxLayout(self)
@@ -49,6 +52,7 @@ class Decisions(QWidget):
         self.row.addWidget(self.encoding)
         self.row.addStretch(1)
         self.row.addWidget(self.focus_file)
+        self.row.addWidget(self.compare)
         layout.addLayout(self.row)
         for combo in (self.action, self.encoding):
             combo.setMinimumWidth(CHOICE_WIDTH)
@@ -59,6 +63,7 @@ class Decisions(QWidget):
         self.encoding.set_items([self._tr("review", "auto_encode"), *MANUAL_ENCODINGS])
         self.action.setAccessibleName(self._tr("review", "selected"))
         self.encoding.setAccessibleName(self._tr("review", "encoding"))
+        self.compare.setText(self._tr("compare", "preview"))
         self.focus_file.setToolTip(self._tr("workspace", "locate"))
         self.focus_file.setAccessibleName(self.focus_file.toolTip())
         self.select(self._entry)
@@ -66,6 +71,7 @@ class Decisions(QWidget):
     def select(self, entry: Entry | None) -> None:
         """载入选中行的处理方式与完整风险原因。"""
         self._entry = entry
+        self.compare.setEnabled(bool(entry and not entry.source.issue))
         self.setVisible(entry is not None)
         if entry is None:
             return

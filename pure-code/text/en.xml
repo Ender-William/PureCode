@@ -122,6 +122,11 @@
     <text key="rename">Rename and save</text>
     <text key="copy_hint">Rule copied. Enter a new name and extensions.</text>
     <text key="effective">{ext} is handled by {name}</text>
+    <text key="trial">Try rule</text>
+    <text key="sample">Enter a sample</text>
+    <text key="result">Result</text>
+    <text key="sample_limit">Use at most {count} characters.</text>
+    <text key="demo">Uses the current form. The rule and sample are not saved.</text>
   </group>
   <group name="workspace">
     <text key="subtitle">Source document workspace</text>
@@ -190,5 +195,24 @@
     <text key="original">Original</text>
     <text key="uncertain">Syntax unclear, original kept</text>
     <text key="dependency">Possible dependency</text>
+  </group>
+  <group name="compare">
+    <text key="preview">Compare</text>
+    <text key="title">Code comparison</text>
+    <text key="original">Original</text>
+    <text key="cleaned">Result</text>
+    <text key="keep">Keep this file unchanged</text>
+    <text key="blanks">Remove blank lines globally</text>
+    <text key="apply">Apply and recheck</text>
+    <text key="close">Close</text>
+    <text key="prev">↑ Previous</text>
+    <text key="next">Next ↓</text>
+    <text key="side">Side by side</text>
+    <text key="inline">Inline</text>
+    <text key="auto">Auto</text>
+    <text key="large">Large file. Page through each side independently and change options in the file list.</text>
+    <text key="info">{before} → {after} lines</text>
+    <text key="risk">Currently skipped. Inspect the source or explicitly keep the original.</text>
+    <text key="uncertain">Could not verify the syntax. Original text retained for review.</text>
   </group>
 </texts>
