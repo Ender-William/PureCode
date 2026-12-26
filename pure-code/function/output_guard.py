@@ -1,0 +1,57 @@
+"""在导出前核对输入与目标路径，避免源文件成为 Word 保存目标。"""
+
+import os
+import stat
+from dataclasses import dataclass
+from pathlib import Path
+
+DOCX_SUFFIX = ".docx"
+
+
+class OutputConflictError(ValueError):
+    """导出目标不安全。框架异步回调只保留异常文本，UI 按下列常量翻译。"""
+
+    SOURCE = "输出与输入为同一文件，请另选保存位置或从输入中移除该文件。"
+    TARGET = "目标已存在且不是普通 .docx 文件，请选择新的 .docx 路径。"
+
+
+@dataclass(frozen=True, slots=True)
+class OutputTarget:
+    """记录本次导出的绝对目标路径和原始文件身份，用于检查输入冲突。"""
+
+    path: Path
+    original: os.stat_result | None
+
+    @classmethod
+    def inspect(cls, output_path: str | Path) -> "OutputTarget":
+        """读取目标元数据，不跟随末端符号链接。查询失败时抛出 OSError。"""
+        path = Path(os.path.abspath(output_path))
+        try:
+            return cls(path, path.lstat())
+        except FileNotFoundError:
+            return cls(path, None)
+
+    def check_inputs(self, root: Path, ordered_files: list[str]) -> None:
+        """核对项目根目录与有序输入清单，冲突抛出 OutputConflictError，查询失败抛出 OSError。"""
+        project = root.absolute()
+        for relative in ordered_files:
+            source = Path(os.path.abspath(project / relative))
+            if source == self.path or self._same_file(source):
+                raise OutputConflictError(OutputConflictError.SOURCE)
+        self.check_type()
+
+    def check_type(self) -> None:
+        """拒绝覆盖非 Word 文件、目录或符号链接，冲突时抛出 OutputConflictError。"""
+        if self.original is None:
+            return
+        if not stat.S_ISREG(self.original.st_mode) or self.path.suffix.lower() != DOCX_SUFFIX:
+            raise OutputConflictError(OutputConflictError.TARGET)
+
+    def _same_file(self, source: Path) -> bool:
+        """比较文件身份以识别硬链接和指向目标的输入链接，缺失输入沿用跳过语义。"""
+        if self.original is None:
+            return False
+        try:
+            return os.path.samestat(source.stat(), self.original)
+        except FileNotFoundError:
+            return False

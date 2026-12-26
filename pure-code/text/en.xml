@@ -38,6 +38,8 @@
     <text key="done_title">Export Completed</text>
     <text key="done_msg">Successfully exported {count} files. Saved to: {path}</text>
     <text key="fail_title">Export Failed</text>
+    <text key="input_conflict">The output matches a selected input file. Choose another destination or uncheck that file before exporting.</text>
+    <text key="unsafe_target">The destination is already in use. Only regular .docx files can be replaced. Choose a new .docx path.</text>
     <text key="fail_msg">An error occurred during export: {error}. Check whether the output path is writable, or see the log for details.</text>
   </group>
   <group name="task">

@@ -13,6 +13,7 @@ from utils.i_logger import ILogger
 
 from .comment_stripper import CommentStripper
 from .document_exporter import DocxExporter, FileBlock
+from .output_guard import OutputConflictError, OutputTarget
 from .rule_store import RuleStore
 
 # ===== 常量 =====
@@ -63,17 +64,31 @@ class ExportPipeline:
         """按项目根目录下的相对路径顺序导出，返回路径、文件数、跳过和无规则清单。
 
         keep_unmatched 控制是否保留无规则文件，remove_blank_lines 控制是否删除空行。
-        progress 在调用线程执行。读取规则失败抛出 RuleStorageError，写入失败抛出 OSError。
+        路径冲突、规则读取或文件系统失败分别抛出 OutputConflictError、RuleStorageError 或 OSError。
         """
         project = Path(root)
+        target = self._prepare_output(project, ordered_files, output_path)
         blocks, skipped, unmatched = self._collect_blocks(
             project, ordered_files, keep_unmatched, progress)
         if remove_blank_lines:
             blocks = [FileBlock(item.relative_path, _drop_blank_lines(item.code)) for item in blocks]
         self._report_progress(progress, "", len(ordered_files), len(ordered_files))
-        self._write_document(output_path, project.name, blocks, progress)
+        self._write_document(target.path, project.name, blocks, progress)
         return {"output_path": str(output_path), "file_count": len(blocks),
                 "skipped": skipped, "unmatched": unmatched}
+
+    def _prepare_output(
+        self, root: Path, files: list[str], output_path: str | Path,
+    ) -> OutputTarget:
+        """在读取源码前检查输出，保留目标上下文供无界面调用排查。"""
+        try:
+            target = OutputTarget.inspect(output_path)
+            target.check_inputs(root, files)
+            return target
+        except (OutputConflictError, OSError) as exc:
+            if self._logger is not None:
+                self._logger.error(MODULE_NAME, f"导出目标检查失败：{output_path}（{exc}）")
+            raise
 
     def _write_document(
         self, output_path: str | Path, project_name: str, blocks: list[FileBlock],
