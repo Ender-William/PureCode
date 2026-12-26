@@ -3,7 +3,7 @@
   <h1>PureCode</h1>
   <p><strong>筛选源码 · 对照注释清理结果 · 编排 Word 与 PDF</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-release.1.0.0-blue" alt="version">
+    <img src="https://img.shields.io/badge/version-release.1.0.1-blue" alt="version">
     <img src="https://img.shields.io/badge/license-AGPL--3.0-green" alt="license">
     <img src="https://img.shields.io/badge/platform-InstructionX-orange" alt="platform">
   </p>

@@ -3,7 +3,7 @@
   <h1>PureCode</h1>
   <p><strong>Select sources · Compare cleaned code · Prepare Word and PDF documents</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-release.1.0.0-blue" alt="version">
+    <img src="https://img.shields.io/badge/version-release.1.0.1-blue" alt="version">
     <img src="https://img.shields.io/badge/license-AGPL--3.0-green" alt="license">
     <img src="https://img.shields.io/badge/platform-InstructionX-orange" alt="platform">
   </p>
