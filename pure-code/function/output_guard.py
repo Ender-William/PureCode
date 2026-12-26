@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DOCX_SUFFIX = ".docx"
+INVALID_PACKAGE = "生成的 Word 文档未通过完整性检查，已停止保存。"
 
 
 class OutputConflictError(ValueError):
